@@ -1,0 +1,38 @@
+import { z } from "zod";
+import { limit } from "../../../lib/demo";
+import { generate, ProviderError } from "../../../lib/gemini";
+const input = z.strictObject({ feedback: z.string().max(limit).regex(/\S/) });
+export async function POST(req: Request) {
+  const invalid = () =>
+    Response.json(
+      { error: "Provide 1–5,000 characters of feedback as JSON." },
+      { status: 400 },
+    );
+  if (
+    req.headers.get("content-type")?.split(";")[0] !== "application/json" ||
+    !req.body
+  )
+    return invalid();
+  const reader = req.body.getReader();
+  const decoder = new TextDecoder();
+  let raw = "",
+    size = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.length;
+      if (size > 32000) {
+        void reader.cancel();
+        return invalid();
+      }
+      raw += decoder.decode(value, { stream: true });
+    }
+    const { feedback } = input.parse(JSON.parse(raw + decoder.decode()));
+    return Response.json(await generate(feedback));
+  } catch (e) {
+    if (e instanceof ProviderError)
+      return Response.json({ error: e.message }, { status: e.status });
+    return invalid();
+  }
+}
