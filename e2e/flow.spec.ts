@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { example } from "../lib/demo";
+const baseURL = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 test.use({
   channel: "chrome",
   permissions: ["clipboard-read", "clipboard-write"],
@@ -7,7 +8,7 @@ test.use({
 for (const width of [390, 1280])
   test("Mock workflow " + width, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto("http://127.0.0.1:3000");
+    await page.goto(baseURL);
     const button = (name: string) =>
       page.getByRole("button", { name, exact: true });
     await button("Load example").click();
@@ -41,7 +42,7 @@ for (const width of [390, 1280])
 test("Conflict, progress, source, reviewed reply and local history", async ({
   page,
 }) => {
-  await page.goto("http://127.0.0.1:3000");
+  await page.goto(baseURL);
   const click = (name: string) =>
     page.getByRole("button", { name, exact: true }).click();
   await click("Product teaser");
@@ -77,4 +78,80 @@ test("Conflict, progress, source, reviewed reply and local history", async ({
   await expect(
     page.getByText("Save a brief to revisit it here."),
   ).toBeVisible();
+});
+
+for (const width of [390, 1280]) {
+  test("Approval review and evidence " + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(baseURL);
+    const button = (name: string) =>
+      page.getByRole("button", { name, exact: true });
+    async function choose(name: string) {
+      if (width === 390) await button("Toggle sidebar").click();
+      await button(name).click();
+    }
+    await choose("Emoji approval");
+    await expect(page.locator(".decision h2")).toHaveText("Approved");
+    await expect(page.locator(".decision .informal")).toContainText("👍");
+    await expect(page.locator(".review .informal")).toBeVisible();
+    await page.getByLabel(/reviewed the brief/).check();
+    await expect(button("Copy brief")).toBeEnabled();
+    await button("Draft confirmation").click();
+    await expect(page.getByLabel("Client reply draft")).toHaveValue(
+      /going live/,
+    );
+    page.once("dialog", (d) => d.accept());
+    await choose("Festival post");
+    await button("Toggle theme").click();
+    await expect(page.locator(".decision")).toContainText(
+      "Open: creative, caption, schedule",
+    );
+    for (const quote of ["Baaki approved", "Friday ko post mat karna"]) {
+      await page.locator(".quote").filter({ hasText: quote }).click();
+      expect(
+        await page
+          .getByPlaceholder(/Paste/)
+          .evaluate((t: HTMLTextAreaElement) =>
+            t.value.slice(t.selectionStart, t.selectionEnd),
+          ),
+      ).toBe(quote);
+    }
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(width);
+    await choose("Explicit approval");
+    await expect(page.locator(".informal")).toHaveCount(0);
+    await expect(page.getByLabel(/reviewed the brief/)).toBeEnabled();
+    await choose("Unrelated");
+    await expect(page.getByLabel(/reviewed the brief/)).toBeDisabled();
+  });
+}
+
+test("legacy checklists remain accessible without invented approval", async ({
+  page,
+}) => {
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      "revision-brief.history.v1",
+      JSON.stringify([
+        {
+          asset: "Old campaign",
+          id: "old",
+          feedback: "Remove logo",
+          live: true,
+          done: [true],
+          brief: {
+            edit_tasks: [{ task: "Remove logo", source_quote: "Remove logo" }],
+            clarifying_questions: [],
+          },
+        },
+      ]),
+    ),
+  );
+  await page.goto(baseURL);
+  await page.getByRole("button", { name: "Old campaign", exact: true }).click();
+  await expect(page.getByText(/Older brief/)).toBeVisible();
+  await expect(page.getByLabel("Complete task 1")).toBeChecked();
+  await expect(page.locator(".decision")).toHaveCount(0);
+  await expect(page.getByLabel(/reviewed the brief/)).toBeDisabled();
 });

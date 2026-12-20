@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-Open http://127.0.0.1:3000. Mock mode needs no key. It compares the feedback with three fixed examples and returns a hand-written result locally. Changing even one character requires Gemini. The optional label can change freely.
+Open http://127.0.0.1:3000. Mock mode needs no key. It compares the feedback with fixed examples for each verdict and returns a hand-written result locally. Changing even one character requires Gemini. The optional label can change freely.
 
 For custom feedback, stop the server and run this once if you have no existing local env file.
 
@@ -19,7 +19,7 @@ For custom feedback, stop the server and run this once if you have no existing l
 cp .env.example .env.local
 ```
 
-Fill GEMINI_API_KEY in .env.local, optionally change GEMINI_MODEL (default gemini-3.1-flash-lite), and restart with `npm run dev`. Select Gemini and generate. This sends feedback to Google, so use only content you can share. The asset label stays in the browser. Provider calls can consume quota. Keep the unauthenticated server on loopback.
+Fill GEMINI_API_KEY in .env.local, optionally change GEMINI_MODEL (default gemini-3.1-flash-lite), and restart with `npm run dev`. Select Gemini and generate. This sends feedback to Google, so use only content you can share. The label is excluded from the Gemini request. An optional confirmation email can include the label. Provider calls can consume quota. Keep the unauthenticated server on loopback.
 
 ## 60-second demo
 
@@ -47,9 +47,9 @@ npm run build
 
 To serve the production build locally, stop the dev server and use `npm start`. For browser tests keep the app running on port 3000 and run `npm run e2e` in another terminal with Google Chrome installed.
 
-At handoff all 12 offline tests, strict type checking and the production build passed. Three headless Chrome tests passed at 390 and 1280 px, covering the mock walkthrough, clipboard contents, review reset custom input warning, source selection, progress, conflicts, reply editing, saving, reopening and deletion. Provider tests inject stub responses. Live Gemini remains unverified without a key.
+At the original v1 handoff all 12 offline tests, strict type checking and the production build passed. Three headless Chrome tests passed at 390 and 1280 px, covering the mock walkthrough, clipboard contents, review reset custom input warning, source selection, progress, conflicts, reply editing, saving, reopening and deletion. Provider tests inject stub responses. Live evaluation requires a key.
 
-With a configured .env.local, `npm run eval:live` independently sends the eight synthetic cases in `tests/cases.ts` to Google. It prints suggestions for inspection and exits nonzero on failures. Each expected pattern consumes one suggestion. Missing matches, extras and selected invented details fail. Inspect paraphrases manually because patterns can reject valid wording or miss errors within an otherwise correct item.
+With a configured .env.local, `npm run eval:live` independently sends the cases in `tests/cases.ts` to Google. It prints suggestions for inspection and exits nonzero on failures. Each expected pattern consumes one suggestion. Missing matches, extras and selected invented details fail. Inspect paraphrases manually because patterns can reject valid wording or miss errors within an otherwise correct item.
 
 ## Founder conversation
 
@@ -60,7 +60,7 @@ Explain how a manager can catch both a missed ask and an invented instruction by
 1. Enable the [Gmail API](https://console.cloud.google.com/apis/library/gmail.googleapis.com) in your Google Cloud project. Configure Google Auth Platform branding and audience, add your test users, and request https://www.googleapis.com/auth/gmail.readonly and https://www.googleapis.com/auth/gmail.send under Data Access.
 2. Create a [Web application OAuth client](https://console.cloud.google.com/auth/clients) with authorized JavaScript origins `http://127.0.0.1:3000` and `https://candu-revision-brief.vercel.app`. Use the public client ID only.
 3. Set NEXT_PUBLIC_GOOGLE_CLIENT_ID in .env.local and Vercel Production. Restart dev or rebuild the deployment.
-4. Choose Import from Gmail, then connect. Automatic reading checks up to 20 recent inbox threads from the last 14 days every minute during the browser session. English and Hinglish keywords suggest likely requests and may miss or misclassify mail. Matching message bodies of up to 5,000 characters go to Gemini automatically. Briefs with tasks or questions are saved locally under the sender name and subject. The first result opens in an untouched editor. Verify & send reply immediately sends the displayed text to the original From address in the Gmail thread. The review checkboxes alone never send mail. Pause scanning or use Manual search to select specific messages. Import replaces the editor. Remove irrelevant quotes and signatures before generating. Keep the feedback under 5,001 characters.
+4. Choose Import from Gmail, then connect. Automatic reading checks up to 20 recent inbox threads from the last 14 days every minute during the browser session. English and Hinglish keywords suggest likely requests and may miss or misclassify mail. Matching message bodies of up to 5,000 characters go to Gemini automatically. Short approval replies require an existing brief in the thread for automatic import. Briefs with a verdict other than `none` are saved locally under the sender name and subject. The first result opens in an untouched editor. Verify & send reply immediately sends the displayed text to the original From address in the Gmail thread. The review checkboxes alone never send mail. Pause scanning or use Manual search to select specific messages. Import replaces the editor. Remove irrelevant quotes and signatures before generating. Keep the feedback under 5,001 characters.
 
 The browser keeps the access token in memory and clears it on Disconnect or page reload. Ending the session does not revoke the Google grant. The Gmail permission allows reading the whole mailbox. Only use email content you can share with Gemini. Review [restricted scope requirements](https://developers.google.com/workspace/gmail/api/auth/scopes) before public rollout.
 

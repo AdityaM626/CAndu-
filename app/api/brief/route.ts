@@ -1,8 +1,18 @@
 import { z } from "zod";
 import { limit } from "../../../lib/demo";
 import { generate, ProviderError } from "../../../lib/gemini";
+import { retrySeconds } from "../../../lib/rate-limit";
 const input = z.strictObject({ feedback: z.string().max(limit).regex(/\S/) });
 export async function POST(req: Request) {
+  const client = process.env.VERCEL
+    ? req.headers.get("x-vercel-forwarded-for") || "unknown"
+    : "local";
+  const retry = retrySeconds(client);
+  if (retry)
+    return Response.json(
+      { error: "Too many brief requests. Retry in " + retry + " seconds." },
+      { status: 429, headers: { "Retry-After": String(retry) } },
+    );
   const invalid = () =>
     Response.json(
       { error: "Provide 1–5,000 characters of feedback as JSON." },

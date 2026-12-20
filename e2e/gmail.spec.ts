@@ -91,7 +91,10 @@ test("automatic import skips bulk mail and preserves changes on refresh", async 
     const text = route.request().postDataJSON().feedback;
     return route.fulfill({
       json: {
-        edit_tasks: [{ task: text, source_quote: text }],
+        verdict: "changes_requested",
+        approvals: [],
+        schedule_notes: [],
+        edit_tasks: [{ component: "creative", task: text, source_quote: text }],
         clarifying_questions: [],
       },
     });
@@ -180,4 +183,111 @@ test("automatic import skips bulk mail and preserves changes on refresh", async 
   await button("Mark Rahul as unread").click();
   await expect(group("Unread")).toHaveCount(3);
   await expect(button("Import from Gmail")).toBeVisible();
+});
+
+test("only an existing brief thread captures a short approval as a draft", async ({
+  page,
+}) => {
+  test.skip(!process.env.GMAIL_TEST_URL);
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      "revision-brief.history.v1",
+      JSON.stringify([
+        {
+          id: "old",
+          live: true,
+          asset: "Launch",
+          feedback: "Please change logo",
+          done: [],
+          mail: { thread: "known", id: "before", name: "Riya" },
+          brief: { edit_tasks: [], clarifying_questions: [] },
+        },
+      ]),
+    );
+  });
+  await page.route("https://accounts.google.com/gsi/client", (r) =>
+    r.fulfill({
+      contentType: "application/javascript",
+      body: `window.google={accounts:{oauth2:{initTokenClient:o=>({requestAccessToken:()=>o.callback({access_token:'fake',scope:o.scope})})}}}`,
+    }),
+  );
+  const seen: string[] = [];
+  await page.route("**/api/brief", (r) => {
+    const { feedback } = r.request().postDataJSON();
+    seen.push(feedback);
+    if (feedback !== "Approved, go ahead") {
+      const related = feedback === "Let me check";
+      return r.fulfill({
+        json: {
+          verdict: related ? "unclear" : "none",
+          approvals: [],
+          schedule_notes: [],
+          edit_tasks: [],
+          clarifying_questions: related
+            ? [
+                {
+                  question: "Can you confirm after checking?",
+                  source_quote: feedback,
+                  component: "whole_post",
+                  conflict: false,
+                },
+              ]
+            : [],
+        },
+      });
+    }
+    return r.fulfill({
+      json: {
+        verdict: "approved",
+        approvals: [
+          { component: "whole_post", source_quote: feedback, informal: false },
+        ],
+        schedule_notes: [],
+        edit_tasks: [],
+        clarifying_questions: [],
+      },
+    });
+  });
+  await page.route("https://gmail.googleapis.com/**", (r) => {
+    const url = new URL(r.request().url());
+    const id = url.pathname.split("/").pop();
+    if (id === "threads")
+      return r.fulfill({ json: { threads: [{ id: "new" }, { id: "known" }] } });
+    const texts =
+      id === "known"
+        ? ["Approved, go ahead", "Let me check", "Lunch tomorrow?"]
+        : ["👍"];
+    const messages = texts.map((text, index) => ({
+      id: id + "-" + index,
+      internalDate: String(Date.now() - index * 10000),
+      labelIds: ["INBOX"],
+      payload: {
+        mimeType: "text/plain",
+        headers: [{ name: "From", value: "Riya <riya@example.org>" }],
+        body: { data: Buffer.from(text).toString("base64url") },
+      },
+    }));
+    return r.fulfill({ json: { messages } });
+  });
+  await page.goto(process.env.GMAIL_TEST_URL!);
+  await page.getByRole("button", { name: "Import from Gmail" }).click();
+  await page.getByRole("button", { name: "Connect Gmail" }).click();
+  await expect(page.locator(".decision h2")).toHaveText("Approved");
+  await expect.poll(() => seen.length).toBe(3);
+  await expect(page.locator("aside .clientName")).toHaveCount(3);
+  expect(seen).toEqual([
+    "Approved, go ahead",
+    "Let me check",
+    "Lunch tomorrow?",
+  ]);
+  const feedback = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem("revision-brief.history.v1")!).map(
+      (d: { feedback: string }) => d.feedback,
+    ),
+  );
+  expect(feedback).toEqual([
+    "Let me check",
+    "Approved, go ahead",
+    "Please change logo",
+  ]);
 });

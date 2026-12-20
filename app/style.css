@@ -676,3 +676,32 @@ footer {
   width: 15px;
   height: 15px;
 }
+.decision {
+  border-top: 4px solid var(--violet);
+  overflow-wrap: anywhere;
+}
+.decision h2 {
+  font-size: clamp(24px, 3vw, 32px);
+  line-height: 1.15;
+  letter-spacing: -0.8px;
+  margin: 6px 0 10px;
+}
+.decision p {
+  color: var(--ink);
+  font-size: 15px;
+  margin: 0;
+}
+section p.informal {
+  background: var(--warm);
+  color: var(--amber);
+  font-size: 14px;
+  border-left: 4px solid currentColor;
+  border-radius: 8px;
+  padding: 12px 14px;
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+article b {
+  overflow-wrap: anywhere;
+}

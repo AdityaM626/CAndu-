@@ -29,6 +29,7 @@ type OAuth = {
 };
 
 export default function Gmail({
+  knownThread,
   authorize,
   exists,
   complete,
@@ -36,6 +37,7 @@ export default function Gmail({
   busy,
   importText,
 }: {
+  knownThread: (id: string) => boolean;
   authorize: (token: string) => void;
   exists: (id: string) => boolean;
   complete: (item: Draft, display: boolean) => boolean;
@@ -70,6 +72,7 @@ export default function Gmail({
     [retry, refresh] = useState(0);
   const imported = useRef(new Set<string>()),
     initial = useRef(true);
+  const hasBrief = useEffectEvent((id: string) => knownThread(id));
   useEffect(() => {
     if (!token || !auto) return;
     let active = true,
@@ -78,7 +81,7 @@ export default function Gmail({
     async function check() {
       scan(true);
       try {
-        const result = await scanInbox(token, cache, () => active);
+        const result = await scanInbox(token, cache, () => active, hasBrief);
         if (!active) return;
         cache = result.cache;
         found(result.items.filter((m) => !imported.current.has(m.id)));
@@ -122,7 +125,7 @@ export default function Gmail({
       live: true,
       brief,
       done: [],
-      reply: replyFor(brief),
+      reply: replyFor(brief, m.subject),
     };
     if (!complete(item, initial.current && safe && !dialog.current?.open))
       throw Error("Could not save. Check browser storage.");
@@ -154,8 +157,7 @@ export default function Gmail({
           const data = await res.json();
           if (signal.aborted) return;
           if (!res.ok) throw Error(data.error || "Generation failed.");
-          if (data.edit_tasks.length || data.clarifying_questions.length)
-            finish(m, data);
+          if (data.verdict !== "none") finish(m, data);
           imported.current.add(m.id);
         } catch (e) {
           if (signal.aborted) return;

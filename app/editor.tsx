@@ -15,6 +15,14 @@ import {
   FileText,
 } from "lucide-react";
 
+import {
+  consistent,
+  summary,
+  informalNotice,
+  type Component,
+  componentName,
+  titles,
+} from "../lib/verdict";
 import { sendReply } from "../lib/gmail";
 import { samples, limit, replyFor, type Draft } from "../lib/demo";
 export default function Editor({
@@ -106,7 +114,7 @@ export default function Editor({
       if (res.ok) edit({ brief: data, done: [], reply: undefined });
       else fail(data.error);
     } catch {
-      fail("Couldn’t reach the local server. Retry.");
+      fail("Couldn’t reach the server. Retry.");
     } finally {
       wait(false);
     }
@@ -114,8 +122,13 @@ export default function Editor({
   const tasks = brief?.edit_tasks || [],
     questions = brief?.clarifying_questions || [];
   const count = tasks.filter((_, i) => done[i]).length;
+  // Legacy drafts keep their original checklist until the user regenerates.
+  const result = brief?.verdict ? brief : undefined;
+  const warning = result ? informalNotice(result) : "";
   const valid =
-    !!(tasks.length + questions.length) &&
+    !!result &&
+    result.verdict !== "none" &&
+    consistent(result) &&
     tasks.every((x) => x.task.trim()) &&
     questions.every((x) => x.question.trim());
   const groups = [
@@ -156,12 +169,35 @@ export default function Editor({
     field.setSelectionRange(start, start + text.length);
     field.scrollIntoView({ block: "nearest" });
   }
+  function evidenceLabel(component: Component) {
+    if (
+      component === "whole_post" &&
+      result &&
+      (result.verdict === "approved_with_changes" ||
+        result.schedule_notes.length > 0)
+    ) {
+      return "excluding open items";
+    }
+    return componentName(component);
+  }
   async function duplicate(isReply: boolean) {
     const text = isReply
       ? reply!
       : [
           "Revision Brief",
           asset.trim(),
+          result && titles[result.verdict],
+          warning,
+          result && summary(result),
+          ...(result?.approvals || []).map(
+            (a) =>
+              "Evidence (" +
+              evidenceLabel(a.component) +
+              ") “" +
+              a.source_quote +
+              "”",
+          ),
+          ...(result?.schedule_notes || []).map((n) => "Schedule: " + n.note),
           ...groups.map((g) =>
             g.items.length
               ? "\n" +
@@ -188,7 +224,18 @@ export default function Editor({
       fail("Clipboard blocked. Allow clipboard access and retry.");
     }
   }
-  const template = brief ? replyFor(brief) : "";
+  const template = result ? replyFor(result, asset) : "";
+  function evidence(text: string) {
+    return (
+      <button
+        className="quote"
+        title="Highlight in feedback"
+        onClick={() => locate(text)}
+      >
+        <Quote />“{text}”
+      </button>
+    );
+  }
   return (
     <div className="grid">
       <div className="column">
@@ -258,7 +305,7 @@ export default function Editor({
           <p className="note">
             <LockKeyhole />
             {live
-              ? "Generating sends feedback to Google Gemini. The label stays local."
+              ? "Generating sends feedback to Gemini. The label stays out of the Gemini request."
               : "Mock mode uses fixed examples. Feedback stays local."}
           </p>
         </section>
@@ -286,6 +333,7 @@ export default function Editor({
               </button>
             )}
           </div>
+          {warning && <p className="informal">{warning}</p>}
           {reply === undefined ? (
             <>
               <p>
@@ -297,7 +345,7 @@ export default function Editor({
                 disabled={!valid || busy}
                 onClick={() => edit({ reply: template })}
               >
-                Draft client reply
+                {warning ? "Draft confirmation" : "Draft client reply"}
                 <ArrowRight />
               </button>
             </>
@@ -376,6 +424,58 @@ export default function Editor({
         </section>
       </div>
       <div className="column" aria-live="polite">
+        {brief && !result && (
+          <section>
+            Older brief · Generate again to assess approval. Your original
+            checklist is still available.
+          </section>
+        )}
+        {result && !busy && (
+          <>
+            <section className="decision">
+              <div>
+                <small>Client decision</small>
+                <h2>
+                  {consistent(result)
+                    ? titles[result.verdict]
+                    : "Review required"}
+                </h2>
+                <p>
+                  {consistent(result)
+                    ? summary(result)
+                    : "Your edits no longer match the verdict. Regenerate before review."}
+                </p>
+              </div>
+              {warning && <p className="informal">{warning}</p>}
+              {result.approvals.map((a, i) => (
+                <article
+                  key={i}
+                  className={quote === a.source_quote ? "selected" : ""}
+                >
+                  <b>
+                    Evidence · {evidenceLabel(a.component)}
+                    {a.informal ? " · informal" : ""}
+                  </b>
+                  {evidence(a.source_quote)}
+                </article>
+              ))}
+            </section>
+            {result.schedule_notes.length > 0 && (
+              <section>
+                <h2>Schedule notes</h2>
+                {result.schedule_notes.map((n, i) => (
+                  <article
+                    key={i}
+                    className={quote === n.source_quote ? "selected" : ""}
+                  >
+                    <b>{n.note}</b>
+                    {evidence(n.source_quote)}
+                  </article>
+                ))}
+              </section>
+            )}
+          </>
+        )}
         {groups.map(({ title, Icon, items, empty }, g) => (
           <section key={title} className={g ? "questions" : "tasks"}>
             <div className="row">
@@ -407,6 +507,7 @@ export default function Editor({
                     key={id}
                     className={quote === x.source_quote ? "selected" : ""}
                   >
+                    {x.component && <small>{componentName(x.component)}</small>}
                     {"conflict" in x && x.conflict && (
                       <strong className="warning">
                         <TriangleAlert />
@@ -453,10 +554,13 @@ export default function Editor({
           </section>
         ))}
         <section className="review">
+          {warning && <p className="informal">{warning}</p>}
           <p>
-            {brief && !valid
-              ? "Fill or remove blank items. At least one item is needed."
-              : "Check every suggestion against its quote. A match can still miss the meaning."}
+            {result?.verdict === "none"
+              ? "There’s no content decision to confirm."
+              : result && !valid
+                ? "Check blank items and make sure edits still match the verdict."
+                : "Check every suggestion against its quote. A match can still miss the meaning."}
           </p>
           <div className="row">
             <label>

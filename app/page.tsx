@@ -138,7 +138,7 @@ export default function Page() {
           </button>
           <h3>Examples</h3>
           {samples.map((s, i) => {
-            const Icon = [Clapperboard, Film, Sun][i];
+            const Icon = [Clapperboard, Film, Sun][i] ?? Layers;
             return (
               <button
                 key={s.name}
@@ -306,6 +306,14 @@ export default function Page() {
           <Gmail
             busy={busy}
             authorize={authorize}
+            knownThread={(thread) =>
+              latest.current.some(
+                (x) =>
+                  x.mail?.thread === thread &&
+                  !!x.brief &&
+                  x.brief.verdict !== "none",
+              )
+            }
             exists={(id) => latest.current.some((x) => x.mail?.id === id)}
             complete={(item, display) => {
               if (latest.current.some((x) => x.mail?.id === item.mail?.id))

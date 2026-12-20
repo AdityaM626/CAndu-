@@ -76,6 +76,7 @@ export type Match = {
 };
 export function feedbackMessage(
   m: Message & { internalDate?: string },
+  knownThread = false,
 ): Match | undefined {
   const labels = m.labelIds || [];
   if (
@@ -105,11 +106,21 @@ export function feedbackMessage(
   const text = body(m.payload)
     .split(/^\s*(?:On .+ wrote:|-----Original Message-----|>)/im)[0]
     .trim();
-  if (
-    !text ||
-    !/\b(creative|creatives|feedback|revisions?|edits?|changes?|replace|remove|adjust|update|revise|increase|decrease|resize|shorten|tweak|modify|corrections?|bada|chh?ota|hata|karo|badal|daalo|chahiye)\b|\b(please|could you|can you)\s+(make|add|use|move|keep|cut|fix|swap|try)\b/i.test(
+  if (!text) return;
+  // Approval-like snippets have no reliable content context in a new thread.
+  const positive =
+    /👍|\b(approved|approve|go ahead|post kar do|final hai|looks good|nice|ok(?:ay)?|theek hai|sahi hai)\b/i.test(
       text,
-    )
+    );
+  const request =
+    /\b(feedback|revisions?|edits?|changes?|replace|remove|adjust|update|revise|increase|decrease|resize|shorten|tweak|modify|corrections?|bada|chh?ota|hata|karo|badal|daalo|chahiye|mat karna|do not post|don't post)\b|\b(please|could you|can you)\s+(make|add|use|move|keep|cut|fix|swap|try)\b/i.test(
+      text,
+    );
+  if (positive && text.length <= 100 && !knownThread) return;
+  if (
+    !knownThread &&
+    !request &&
+    !/\b(creatives?|caption|reel|schedule)\b/i.test(text)
   )
     return;
   return { id: m.id, subject, from, text, date: Number(m.internalDate) || 0 };
@@ -119,6 +130,7 @@ export async function scanInbox(
   token: string,
   cache: Map<string, Match[]>,
   active: () => boolean,
+  knownThread: (id: string) => boolean,
 ) {
   const q =
     "in:inbox newer_than:14d -from:me -category:promotions -category:social -category:forums";
@@ -130,7 +142,8 @@ export async function scanInbox(
   for (let i = 0; i < threads.length && active(); i += 4) {
     await Promise.all(
       threads.slice(i, i + 4).map(async (t) => {
-        const key = t.id + ":" + t.historyId;
+        const known = knownThread(t.id);
+        const key = t.id + ":" + t.historyId + ":" + known;
         let items = t.historyId ? cache.get(key) : undefined;
         if (!items) {
           const data = await gmail<{
@@ -143,7 +156,7 @@ export async function scanInbox(
                 Number(m.internalDate) > Date.now() - 14 * 86400000,
             )
             .map((m) => {
-              const match = feedbackMessage(m);
+              const match = feedbackMessage(m, known);
               if (match) match.mail = origin(m, t.id);
               return match;
             })

@@ -1,0 +1,94 @@
+import type { Brief } from "./demo";
+
+export const components = [
+  "creative",
+  "caption",
+  "schedule",
+  "whole_post",
+] as const;
+export const verdicts = [
+  "approved",
+  "approved_with_changes",
+  "changes_requested",
+  "unclear",
+  "none",
+] as const;
+export type Component = (typeof components)[number];
+export type Verdict = (typeof verdicts)[number];
+export const titles: Record<Verdict, string> = {
+  approved: "Approved",
+  approved_with_changes: "Approved with changes",
+  changes_requested: "Changes requested",
+  unclear: "Unclear",
+  none: "Unrelated message",
+};
+
+export function consistent(b: Brief) {
+  const approvals = b.approvals.length;
+  const tasks = b.edit_tasks.length;
+  const questions = b.clarifying_questions.length;
+  switch (b.verdict) {
+    case "approved":
+      return approvals > 0 && tasks === 0 && questions === 0;
+    case "approved_with_changes":
+      return approvals > 0 && tasks + questions > 0;
+    case "changes_requested":
+      return approvals === 0 && tasks > 0;
+    case "unclear":
+      return approvals === 0 && questions > 0;
+    case "none":
+      return approvals + tasks + questions + b.schedule_notes.length === 0;
+  }
+}
+
+export function componentName(component: Component) {
+  return component === "whole_post" ? "whole post" : component;
+}
+
+export function summary(b: Brief) {
+  if (b.verdict === "none") return "No content decision in this message.";
+  const open = new Set<Component>();
+  for (const task of b.edit_tasks) open.add(task.component);
+  for (const question of b.clarifying_questions) open.add(question.component);
+  if (b.schedule_notes.length) open.add("schedule");
+  const approved = new Set(b.approvals.map((a) => a.component));
+  const pending = components.filter((c) => open.has(c)).map(componentName);
+  if (approved.has("whole_post")) {
+    if (!open.size) return "Approved: whole post.";
+    return (
+      "Approved apart from the open items below. Open: " +
+      pending.join(", ") +
+      "."
+    );
+  }
+  const clear = components.filter(
+    (c) => approved.has(c) && !open.has(c) && !open.has("whole_post"),
+  );
+  const confirmed = clear.length
+    ? "Approved: " + clear.map(componentName).join(", ") + "."
+    : "No approval confirmed.";
+  const missing = components.filter(
+    (c) => c !== "whole_post" && !clear.includes(c) && !open.has(c),
+  );
+  return [
+    confirmed,
+    pending.length ? "Open: " + pending.join(", ") + "." : "",
+    clear.length && missing.length
+      ? "Not yet approved: " + missing.join(", ") + "."
+      : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
+export function informalNotice(b: Brief) {
+  const evidence = b.approvals
+    .filter((a) => a.informal)
+    .map((a) => "“" + a.source_quote + "”");
+  if (!evidence.length) return "";
+  return (
+    "Informal approval based only on " +
+    evidence.join(", ") +
+    ". Consider sending a confirmation."
+  );
+}
