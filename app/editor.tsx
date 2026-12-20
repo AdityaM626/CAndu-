@@ -1,4 +1,5 @@
 "use client";
+import { CreativePanel } from "./creative";
 import { useState, useRef } from "react";
 import {
   Check,
@@ -306,6 +307,7 @@ export default function Editor({
                     imported: undefined,
                     clientName: undefined,
                     caption: undefined,
+                    creative: undefined,
                     generation: undefined,
                     replacesId: undefined,
                     id: undefined,
@@ -352,6 +354,10 @@ export default function Editor({
               onChange={(e) => edit({ caption: e.target.value })}
             />
           </label>
+          <CreativePanel
+            item={draft.creative}
+            change={(creative) => edit({ creative })}
+          />
           {attribution && <p className="importInfo">{attribution}</p>}
           <label>
             Feedback

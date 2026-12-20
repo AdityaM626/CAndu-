@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { maxCreative } from "./creative";
 import { z } from "zod";
 import { schema, PROMPT_VERSION } from "./gemini";
 import { consistent, verdicts } from "./verdict";
@@ -24,10 +25,31 @@ const input = schema
     model: z.string().min(1).max(120),
     prompt_version: z.string().min(1).max(64),
     replaces_id: z.uuid().nullable(),
+    creative_file_name: z
+      .string()
+      .min(1)
+      .max(512)
+      .regex(/^[^\/\\\r\n]+$/)
+      .optional(),
+    creative_size_bytes: z
+      .number()
+      .int()
+      .positive()
+      .max(maxCreative)
+      .optional(),
+    creative_sha256: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .optional(),
     reviewed: z.literal(true),
   })
   .refine(
     (r) =>
+      [r.creative_file_name, r.creative_size_bytes, r.creative_sha256].filter(
+        Boolean,
+      ).length %
+        3 ===
+        0 &&
       (r.source !== "paste" || !r.message_time) &&
       consistent({ ...r, verdict: r.decision }) &&
       evidence(r).every((q) => q.trim() && r.reply.includes(q)) &&

@@ -221,6 +221,7 @@ export type ImportInfo = {
 export type Draft = {
   clientName?: string;
   caption?: string;
+  creative?: import("./creative").Creative;
   replacesId?: string;
   generation?: { model: string; prompt_version: string };
   imported?: ImportInfo;

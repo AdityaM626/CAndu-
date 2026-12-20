@@ -1,4 +1,9 @@
-export type ChatMessage = { sender: string; time: string; text: string };
+export type ChatMessage = {
+  sender: string;
+  time: string;
+  text: string;
+  attachment?: string;
+};
 
 const maxText = 32 * 1024 * 1024;
 const maxArchive = 128 * 1024 * 1024;
@@ -53,7 +58,7 @@ export const sampleChat = `${marker}
 14/05/26, 09:02 | Kabir | Sharing the café launch reel, version three.
 14/05/26, 09:03 | Kabir | <media omitted>
 14/05/26, 09:05 | Tara | Thanks! I’ll watch it after lunch.
-14/05/26, 14:10 | Kabir | How does the new cover look?
+14/05/26, 14:10 | Kabir | How does the new cover look? <attached: cover.png>
 14/05/26, 2:14 PM | Tara | The cover artwork is approved.
 14/05/26, 2:15 PM | Tara | Please trim the caption.
 Keep the café name in the first line.
@@ -69,6 +74,27 @@ type Format = {
   classify: (line: string) => ChatLine;
 };
 
+function withAttachment(sender: string, time: string, body: string): ChatLine {
+  const m = /\s*\u200e?<attached: ([^<>/\\]+)>$/.exec(body);
+  const text = m ? body.slice(0, m.index) : body;
+  if (text.includes("<attached:")) throw Error("Unreadable attachment");
+  return {
+    kind: "message",
+    message: { time, sender, text, ...(m ? { attachment: m[1] } : {}) },
+  };
+}
+export function suggested(
+  rows: ChatMessage[],
+  client: string,
+  selected: Set<number>,
+) {
+  const first = rows.findIndex(
+    (m, i) => m.sender === client && selected.has(i),
+  );
+  return rows.findLastIndex(
+    (m, i) => i < first && m.sender !== client && !!m.attachment,
+  );
+}
 const invented: Format = {
   matches: (first) => first === marker,
   classify(line) {
@@ -82,7 +108,7 @@ const invented: Format = {
     const [, time, sender, text] = parts;
     if (sender === "system" || text === "<media omitted>")
       return { kind: "skip" };
-    return { kind: "message", message: { time, sender, text } };
+    return withAttachment(sender, time, text);
   },
 };
 // The timestamp is a display string. Keep the original spacing, including U+202F.
@@ -102,7 +128,7 @@ const mac: Format = {
       )
     )
       return { kind: "skip" };
-    if (!text && body.includes("<attached: ")) return { kind: "skip" };
+    if (body.includes("<attached: ")) return withAttachment(sender, time, body);
     if (
       /^\u200e?(?:<media omitted>|(?:image|video|audio|sticker|media) omitted)$/i.test(
         text,
@@ -136,7 +162,8 @@ export function parseChat(text: string): ChatMessage[] {
       } else {
         current = entry.kind === "message" ? entry.message : undefined;
         if (current) {
-          if (!current.text.trim()) throw Error("Empty message");
+          if (!current.attachment && !current.text.trim())
+            throw Error("Empty message");
           messages.push(current);
         }
       }
@@ -188,4 +215,48 @@ export function sampleBrief(
     clarifying_questions: [],
     schedule_notes: [],
   };
+}
+
+export function sampleImage() {
+  return new File(
+    [
+      Uint8Array.from(
+        atob(
+          "iVBORw0KGgoAAAANSUhEUgAAAGAAAABACAIAAABqVuVZAAABOklEQVR4nO3Vyw3CQAxF0ZRDC5QTeqIcRBcUQROAhAgRmiTzeR476Ep38ZbW2Xh43G+00uB+QfAAAggggAAKHEAAAQTQp8spEUCLNF2YwgNt0hgzxQYq0rExCgxUoWNgFBWoWkdtFBKoUUdqBNDugCQ6OiOA9gUk1BEZAQQQQADtH+g8Xt8BtEgz72+AjoexHihJI2AKoPNymaoB2qRpYvIDmrt8gaYlp6ln6quTdEkArUtV09QwdQFad1kD+pGS0BQzmelkumQBTcmNspikOqUuZUB2UnojkUslkJGUzEjn0gpkIdXEpHaRAcmliplsXPRAWqmcT2fqYggklHJ06QGkknJx6QrUIuXl4gOUL+Xu4gy0JOXOEQ4ofgABBBBAAAUOIIAAAgigwAEEEEAAARQ4gAACCCCAAvcEWhfG1ziBKPwAAAAASUVORK5CYII=",
+        ),
+        (c) => c.charCodeAt(0),
+      ),
+    ],
+    "cover.png",
+    { type: "image/png" },
+  );
+}
+export async function mediaFiles(file: File, rows: ChatMessage[]) {
+  const result = new Map<string, File | string>();
+  if (!/\.zip$/i.test(file.name)) return result;
+  const { unzipSync } = await import("fflate");
+  const { maxCreative } = await import("./creative");
+  const names = new Set(rows.map((m) => m.attachment).filter(Boolean));
+  const seen = new Set<string>();
+  let total = 0;
+  const files = unzipSync(new Uint8Array(await file.arrayBuffer()), {
+    filter(e) {
+      const name = e.name.split("/").pop()!;
+      if (!names.has(name) || e.name.includes("__MACOSX/")) return false;
+      if (seen.has(name)) throw Error("Ambiguous attachment");
+      seen.add(name);
+      if (e.originalSize > maxCreative) {
+        result.set(name, "Above 25 MiB. Choose a smaller file or None.");
+        return false;
+      }
+      total += e.originalSize;
+      if (total > maxArchive) throw Error("Too much media");
+      return true;
+    },
+  });
+  for (const [path, data] of Object.entries(files)) {
+    const name = path.split("/").pop()!;
+    result.set(name, new File([new Uint8Array(data)], name));
+  }
+  return result;
 }

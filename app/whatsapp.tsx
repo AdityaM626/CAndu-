@@ -3,6 +3,9 @@ import { useRef, useState, useEffect } from "react";
 import { MessagesSquare } from "lucide-react";
 import { limit } from "../lib/demo";
 import {
+  suggested,
+  sampleImage,
+  mediaFiles,
   readExport,
   parseChat,
   sampleChat,
@@ -10,6 +13,8 @@ import {
   type ChatMessage,
 } from "../lib/whatsapp";
 
+import { Thumbnail, privacy } from "./creative";
+import { fingerprint, type Creative } from "../lib/creative";
 const pageSize = 100;
 
 export default function WhatsAppImport({
@@ -21,7 +26,12 @@ export default function WhatsAppImport({
   busy: boolean;
   live: boolean;
   dirty: boolean;
-  onImport: (feedback: string, client: string, time: string) => void;
+  onImport: (
+    feedback: string,
+    client: string,
+    time: string,
+    creative?: Creative,
+  ) => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const request = useRef(0);
@@ -34,22 +44,35 @@ export default function WhatsAppImport({
   const [page, setPage] = useState(0);
   const senders = Array.from(new Set(messages.map((m) => m.sender)));
   const feedback = selectedFeedback(messages, client, selected);
+  const [media, setMedia] = useState(new Map<string, File | string>());
+  const [choice, choose] = useState<number>();
+  const [issue, warn] = useState("");
+  const index = choice ?? suggested(messages, client, selected);
+  const entry = media.get(messages[index]?.attachment ?? "");
+  function sample() {
+    reset();
+    setMessages(parseChat(sampleChat));
+    setMedia(new Map([["cover.png", sampleImage()]]));
+  }
   const start = page * pageSize;
 
   useEffect(() => {
     if (!live && window.location.hash === "#sample-chat") {
-      setMessages(parseChat(sampleChat));
+      sample();
       dialog.current?.showModal();
     }
   }, [live]);
 
   function chooseClient(sender: string) {
     setClient(sender);
+    choose(undefined);
+    warn("");
     setSelected(new Set());
   }
   function reset() {
     request.current++;
     setMessages([]);
+    setMedia(new Map());
     chooseClient("");
     setLoading(false);
     setError(false);
@@ -64,6 +87,9 @@ export default function WhatsAppImport({
       if (request.current !== current) return;
       const parsed = parseChat(text);
       if (!parsed.length) throw Error();
+      const assets = await mediaFiles(file, parsed);
+      if (request.current !== current) return;
+      setMedia(assets);
       setMessages(parsed);
       setPage(Math.floor((parsed.length - 1) / pageSize));
     } catch {
@@ -110,12 +136,7 @@ export default function WhatsAppImport({
               </p>
             )}
             {!live && (
-              <button
-                className="outline sampleChat"
-                onClick={() =>
-                  void load(new File([sampleChat], "invented.txt"))
-                }
-              >
+              <button className="outline sampleChat" onClick={() => sample()}>
                 Try invented sample chat
               </button>
             )}
@@ -175,6 +196,7 @@ export default function WhatsAppImport({
             <label>
               Client
               <select
+                disabled={loading}
                 value={client}
                 onChange={(e) => chooseClient(e.target.value)}
               >
@@ -222,16 +244,24 @@ export default function WhatsAppImport({
                 .slice(start, start + pageSize)
                 .map((message, offset) => {
                   const index = start + offset;
+                  const asset = media.get(message.attachment ?? "");
                   return (
                     <label className="chatItem" key={index}>
                       <input
                         type="checkbox"
-                        disabled={!client || message.sender !== client}
+                        disabled={
+                          loading ||
+                          !message.text ||
+                          !client ||
+                          message.sender !== client
+                        }
                         checked={selected.has(index)}
                         onChange={(e) => {
                           const next = new Set(selected);
                           if (e.currentTarget.checked) next.add(index);
                           else next.delete(index);
+                          choose(undefined);
+                          warn("");
                           setSelected(next);
                         }}
                       />
@@ -239,6 +269,23 @@ export default function WhatsAppImport({
                         <b>{message.sender}</b> · {message.time}
                         <br />
                         {message.text}
+                        {message.attachment && (
+                          <>
+                            <br />
+                            {message.attachment} ·{" "}
+                            {message.attachment.split(".").pop()?.toUpperCase()}
+                            {asset instanceof File ? (
+                              <Thumbnail file={asset} />
+                            ) : (
+                              <small>
+                                {" "}
+                                ·{" "}
+                                {asset ??
+                                  "attachment not included in this export"}
+                              </small>
+                            )}
+                          </>
+                        )}
                       </span>
                     </label>
                   );
@@ -257,17 +304,76 @@ export default function WhatsAppImport({
                 ? "Only selected text goes to Gemini when you generate a brief."
                 : "Invented chat · Mock analysis stays on this device."}
             </p>
+            {selected.size > 0 && (
+              <div className="creativeBox">
+                <label>
+                  What was sent for approval?
+                  <select
+                    disabled={loading}
+                    aria-label="What was sent for approval?"
+                    value={index}
+                    onChange={(e) => {
+                      choose(Number(e.target.value));
+                      warn("");
+                    }}
+                  >
+                    <option value={-1}>None</option>
+                    {messages.map((m, i) =>
+                      m.attachment ? (
+                        <option key={i} value={i}>
+                          {m.attachment} · {m.sender} · {m.time}
+                        </option>
+                      ) : null,
+                    )}
+                  </select>
+                </label>
+                {entry instanceof File ? (
+                  <Thumbnail file={entry} />
+                ) : (
+                  index >= 0 && (
+                    <p>
+                      {entry ?? "attachment not included in this export"} Choose
+                      another file or None.
+                    </p>
+                  )
+                )}
+                <small>{privacy}</small>
+                {issue && <p role="alert">{issue}</p>}
+              </div>
+            )}
             {dirty && <p>Importing replaces your unsaved draft.</p>}
             <button
               className="primary"
-              disabled={busy || !feedback.trim() || feedback.length > limit}
-              onClick={() => {
+              disabled={
+                busy ||
+                loading ||
+                (index >= 0 && !(entry instanceof File)) ||
+                !feedback.trim() ||
+                feedback.length > limit
+              }
+              onClick={async () => {
                 const last = messages.findLast(
                   (m, i) => m.sender === client && selected.has(i),
                 );
                 if (!last) return;
-                onImport(feedback, client, last.time);
-                dialog.current?.close();
+                const current = request.current;
+                setLoading(true);
+                try {
+                  const creative =
+                    entry instanceof File
+                      ? await fingerprint(entry)
+                      : undefined;
+                  if (current === request.current) {
+                    onImport(feedback, client, last.time, creative);
+                    dialog.current?.close();
+                  }
+                } catch {
+                  warn(
+                    "Could not fingerprint this file. Choose another or None.",
+                  );
+                } finally {
+                  if (current === request.current) setLoading(false);
+                }
               }}
             >
               {dirty ? "Replace draft with selection" : "Use selected messages"}

@@ -98,7 +98,7 @@ test("Mac archive keeps raw dates, direction-marked captions and line breaks", a
   assert.equal(rows[5].time, "14/05/26, 2:18:00\u202fPM");
   assert.equal(
     parseChat(macChat.replace("The cover artwork is approved. ", "")).length,
-    5,
+    6,
   );
 });
 test("mixed or broken exports fail instead of returning partial messages", () => {
@@ -110,4 +110,31 @@ test("mixed or broken exports fail instead of returning partial messages", () =>
   ]) {
     assert.throws(() => parseChat(macChat + "\n" + tail), /Line 13/);
   }
+});
+
+import { fingerprint, maxCreative } from "../lib/creative";
+import { mediaFiles, suggested, sampleImage } from "../lib/whatsapp";
+test("SHA-256 known bytes and file limit", async () => {
+  assert.equal(
+    (await fingerprint(new File(["abc"], "a.txt"))).creative_sha256,
+    "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+  );
+  await assert.rejects(
+    fingerprint({ size: maxCreative + 1 } as File),
+    /25 MiB/,
+  );
+});
+test("select latest non-client attachment strictly before first reply and flag missing media", async () => {
+  const rows = parseChat(macChat);
+  assert.equal(suggested(rows, "Tara", new Set([4, 3])), 2);
+  assert.equal(suggested(rows, "Tara", new Set([4])), 2);
+  assert.equal(suggested(rows, "Tara", new Set([1])), -1);
+  const files = await mediaFiles(zip({ "_chat.txt": macChat }), rows);
+  assert.equal(rows[2].attachment, sampleImage().name);
+  assert.equal(files.has(rows[2].attachment!), false);
+  assert.equal(
+    parseChat(macChat.replace("The cover artwork is approved. ", ""))[3]
+      .attachment,
+    "cover.jpg",
+  );
 });

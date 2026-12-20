@@ -927,3 +927,7 @@ label textarea.captionSent {
   height: 36px;
   color: var(--violet);
 }
+.creativeBox {min-width:0;overflow-wrap:anywhere;background:#f6f6fc;padding:12px;border-radius:12px;font-size:14px;line-height:1.55;margin:12px 0}
+.creativeBox label,.creativeBox small {display:block;margin-top:6px}
+.creativeBox input,.creativeBox select {display:block;max-width:100%;width:100%;min-width:0;margin:6px 0}
+.creativeBox button {padding:5px}

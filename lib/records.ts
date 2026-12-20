@@ -1,17 +1,18 @@
 import type { Brief, Draft } from "./demo";
 
-export type RecordInput = Omit<Brief, "verdict"> & {
-  decision: Brief["verdict"];
-  label: string;
-  caption: string;
-  client_name: string;
-  reply: string;
-  source: "paste" | "gmail" | "whatsapp_export";
-  message_time: string;
-  model: string;
-  prompt_version: string;
-  replaces_id: string | null;
-};
+export type RecordInput = Omit<Brief, "verdict"> &
+  Partial<import("./creative").Creative> & {
+    decision: Brief["verdict"];
+    label: string;
+    caption: string;
+    client_name: string;
+    reply: string;
+    source: "paste" | "gmail" | "whatsapp_export";
+    message_time: string;
+    model: string;
+    prompt_version: string;
+    replaces_id: string | null;
+  };
 export type ApprovalRecord = RecordInput & {
   id: string;
   recorded_at: string;
@@ -41,6 +42,7 @@ export function snapshot(d: Draft): RecordInput {
         : "paste";
   return {
     label: d.asset,
+    ...d.creative,
     caption: d.caption ?? "",
     client_name: d.clientName ?? d.imported?.client ?? d.mail?.name ?? "",
     reply: d.feedback,
@@ -63,6 +65,13 @@ export function correction(r: ApprovalRecord): Draft {
   const { approvals, edit_tasks, schedule_notes, clarifying_questions } = r;
   return {
     asset: r.label,
+    creative: r.creative_sha256
+      ? {
+          creative_sha256: r.creative_sha256,
+          creative_file_name: r.creative_file_name!,
+          creative_size_bytes: r.creative_size_bytes!,
+        }
+      : undefined,
     caption: r.caption,
     clientName: r.client_name,
     feedback: r.reply,
@@ -123,6 +132,9 @@ export function csv(rows: ApprovalRecord[]) {
     "caption",
     "reply",
     "content_sha256",
+    "creative_file_name",
+    "creative_size_bytes",
+    "creative_sha256",
     "model",
     "prompt_version",
     "replaces_id",

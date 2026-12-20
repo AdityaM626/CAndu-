@@ -151,3 +151,26 @@ test("write cap allows ten attempts per window and resets after a minute", async
   assert.equal(retrySeconds("test-record-cap", 2, 10), 60);
   assert.equal(retrySeconds("test-record-cap", 60001, 10), 0);
 });
+test("record requires complete creative metadata and exports it", () => {
+  const meta = {
+    creative_file_name: "cover.png",
+    creative_size_bytes: 42,
+    creative_sha256: a,
+  };
+  assert.equal(prepare(b, { ...original, creative_sha256: a }), null);
+  assert.equal(
+    prepare(b, { ...original, ...meta, creative_size_bytes: 26 * 1024 * 1024 }),
+    null,
+  );
+  const row = prepare(b, { ...original, ...meta })!;
+  assert.equal(row.creative_sha256, a);
+  assert.ok(
+    csv([
+      {
+        ...row,
+        id: crypto.randomUUID(),
+        recorded_at: new Date().toISOString(),
+      },
+    ]).includes('"cover.png","42","' + a + '"'),
+  );
+});

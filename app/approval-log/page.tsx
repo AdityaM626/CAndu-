@@ -1,4 +1,5 @@
 "use client";
+import { CreativePanel } from "../creative";
 
 import { useState, useEffect } from "react";
 import { ArrowLeft, Download, History, ArrowRight } from "lucide-react";
@@ -91,6 +92,7 @@ function Detail({
         </p>
       </div>
       <div>
+        <CreativePanel key={row.id} item={row} />
         <h3>Caption sent to the client</h3>
         <div className="recordText">{row.caption || "No caption recorded"}</div>
       </div>

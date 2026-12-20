@@ -443,12 +443,12 @@ export default function Page() {
             live={draft.live}
             busy={busy}
             dirty={dirty}
-            onImport={(feedback, client, time) => {
+            onImport={(feedback, client, time,creative) => {
               loadDraft({
                 ...blank,
                 live: draft.live,
                 feedback,
-                imported: { source: "WhatsApp export", client, time },
+                creative,imported: { source: "WhatsApp export", client, time },
               });
               change(true);
             }}
