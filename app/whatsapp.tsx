@@ -112,8 +112,8 @@ export default function WhatsAppImport({
           </button>
           <span>
             {live
-              ? "Choose client replies from a .txt or .zip export."
-              : "Explore an invented conversation on this device."}
+              ? "Pick client replies from a .txt or .zip export."
+              : "Try the invented sample chat on this device."}
           </span>
         </div>
       </div>

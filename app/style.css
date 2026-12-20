@@ -126,14 +126,14 @@ button.primary:hover:enabled {
   box-shadow: 0 2px 3px #14102805;
 }
 aside {
-  width: 233px;
+  width: 258px;
   flex: none;
   background: var(--surface);
   border-right: 1px solid var(--line);
   display: flex;
   flex-direction: column;
   padding: 0 17px;
-  height: 100vh;
+  height: 100dvh;
   position: sticky;
   top: 0;
   overflow: auto;
@@ -239,7 +239,7 @@ main {
   margin: auto;
 }
 .heading {
-  margin: 32px 0 25px;
+  margin: 24px 0 20px;
 }
 h1 {
   font-size: 32px;
@@ -677,7 +677,7 @@ footer {
   height: 15px;
 }
 .decision {
-  border-top: 4px solid var(--violet);
+  border-top: 3px solid var(--tone, var(--violet));
   overflow-wrap: anywhere;
 }
 .decision h2 {
@@ -927,7 +927,251 @@ label textarea.captionSent {
   height: 36px;
   color: var(--violet);
 }
-.creativeBox {min-width:0;overflow-wrap:anywhere;background:#f6f6fc;padding:12px;border-radius:12px;font-size:14px;line-height:1.55;margin:12px 0}
-.creativeBox label,.creativeBox small {display:block;margin-top:6px}
-.creativeBox input,.creativeBox select {display:block;max-width:100%;width:100%;min-width:0;margin:6px 0}
-.creativeBox button {padding:5px}
+.creativeBox {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  background: var(--bg);
+  padding: 12px;
+  border-radius: 12px;
+  font-size: 14px;
+  line-height: 1.55;
+  margin: 12px 0;
+}
+.creativeBox label,
+.creativeBox small {
+  display: block;
+  margin-top: 6px;
+}
+.creativeBox input,
+.creativeBox select {
+  display: block;
+  max-width: 100%;
+  width: 100%;
+  min-width: 0;
+  margin: 6px 0;
+}
+.creativeBox button {
+  padding: 5px;
+}
+
+/* Source choices and saved briefs */
+.imports {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 350px), 1fr));
+  gap: 12px;
+  margin-bottom: 18px;
+}
+.imports .inbox {
+  margin: 0;
+  min-width: 0;
+  padding: 14px 18px;
+}
+.imports .inbox:has(.conversation),
+.imports .inbox:has(.inboxBar button:nth-of-type(2)) {
+  grid-column: 1/-1;
+}
+.imports .inboxBar {
+  gap: 6px 16px;
+}
+.imports .inboxBar > button:first-child {
+  padding: 3px 0;
+  font-size: 14px;
+}
+.imports .inboxBar > button:first-child svg {
+  width: 32px;
+  height: 32px;
+  padding: 7px;
+  border-radius: 10px;
+  background: var(--tint);
+}
+.imports .inbox:focus-within {
+  border-color: var(--violet);
+}
+.briefGroup h4 {
+  margin: 6px 0;
+}
+.briefGroup h4 button {
+  color: inherit;
+  font-size: 13px;
+  padding: 8px 10px;
+}
+.briefGroup h4 button > svg:last-child {
+  width: 14px;
+}
+.briefGroup h4 button[aria-expanded="true"] > svg:last-child {
+  transform: rotate(90deg);
+}
+.briefGroup p {
+  font-size: 12px;
+  padding: 4px 12px 10px;
+}
+.briefGroup .savedRow {
+  border-radius: 10px;
+}
+.savedRow:has(.active) {
+  background: var(--tint);
+}
+.savedRow:has(.unreadDot) button:first-child span {
+  font-weight: 650;
+  color: var(--ink);
+}
+.savedRow button:not(:first-child) {
+  min-height: 36px;
+  min-width: 32px;
+}
+.savedRow button:last-child:hover {
+  color: #d74959;
+}
+.creativeBox strong {
+  display: inline;
+  height: auto;
+  margin: 0;
+  font-size: 14px;
+  letter-spacing: normal;
+}
+.creativeBox small {
+  font-size: 12px;
+}
+.creativeBox input[type="file"]::file-selector-button,
+.chatImport input[type="file"]::file-selector-button {
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--violet);
+  font-weight: 600;
+  padding: 7px 10px;
+  cursor: pointer;
+  margin-right: 10px;
+}
+.chatItem img {
+  border-radius: 8px;
+  margin-block: 6px;
+}
+.chatImport .chatItem:has(:checked) {
+  box-shadow: inset 3px 0 var(--violet);
+}
+[data-verdict] {
+  --tone: var(--muted);
+}
+[data-verdict="approved"] {
+  --tone: #067353;
+}
+.dark [data-verdict="approved"] {
+  --tone: #6de1b7;
+}
+[data-verdict="approved_with_changes"],
+[data-verdict="changes_requested"] {
+  --tone: var(--violet);
+}
+[data-verdict="unclear"] {
+  --tone: var(--amber);
+}
+.decisionBadge,
+.decision > div > small {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.4;
+  background: color-mix(in srgb, var(--tone) 10%, var(--surface));
+  color: var(--tone);
+  border-radius: 12px;
+  padding: 4px 9px;
+}
+.decisionBadge:before,
+.decision > div > small:before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: currentColor;
+}
+.decision h2 {
+  margin-top: 10px;
+  font-size: clamp(22px, 2vw, 28px);
+}
+.recordSave [role="alert"],
+main > p[role="alert"] {
+  padding: 12px;
+  border-radius: 10px;
+  color: var(--amber);
+  background: var(--warm);
+  margin-bottom: 12px;
+}
+.logTable th {
+  background: var(--bg);
+}
+.logTable a {
+  text-underline-offset: 3px;
+}
+@media (max-width: 950px) {
+  .logTable table,
+  .logTable tbody,
+  .logTable tr {
+    display: block;
+    min-width: 0;
+  }
+  .logTable thead {
+    position: absolute;
+    clip-path: inset(50%);
+    height: 1px;
+    width: 1px;
+    overflow: hidden;
+  }
+  .logTable tr {
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    margin-bottom: 12px;
+    padding: 8px 14px;
+  }
+  .logTable td {
+    display: grid;
+    grid-template-columns: minmax(84px, 32%) minmax(0, 1fr);
+    gap: 6px;
+    max-width: none;
+    border: 0;
+    padding: 6px 0;
+    align-items: baseline;
+    font-size: 13px;
+  }
+  .logTable td:before {
+    content: attr(data-label);
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .logTable td > * {
+    grid-column: 2;
+    justify-self: start;
+  }
+  .logTable td:first-child {
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 10px;
+    margin-bottom: 5px;
+    font-weight: 600;
+    font-size: 15px;
+  }
+}
+@media (max-width: 580px) {
+  .imports .inbox {
+    padding: 10px 14px;
+  }
+  .imports .inboxBar > span {
+    flex-basis: 100%;
+  }
+  .logFilters {
+    gap: 10px;
+  }
+  .logFilters label {
+    min-width: 0;
+    flex-basis: 100%;
+  }
+  .savedRow button:not(:first-child) {
+    min-width: 38px;
+    min-height: 42px;
+  }
+  .open aside {
+    width: min(88vw, 300px);
+  }
+}

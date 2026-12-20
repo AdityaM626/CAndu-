@@ -34,6 +34,7 @@ function sample(i: number): Draft {
   return { ...blank, asset: name, feedback, brief };
 }
 export default function Page() {
+  const [groupClosed, setGroupClosed] = useState<Record<string, boolean>>({});
   const [sendToken, authorize] = useState("");
   const modeDialog = useRef<HTMLDialogElement>(null);
   const latest = useRef<Draft[]>([]);
@@ -219,10 +220,12 @@ export default function Page() {
             <History />
             Saved briefs
           </h3>
+
           {!workspace.length && <p>Save a brief to revisit it here.</p>}
           {[true, false].map((unread) => {
             const items = workspace.filter((x) => !!x.unread === unread);
             const label = unread ? "Unread" : "Read";
+            const groupKey = String(draft.live) + label;
             const Icon = unread ? Mail : MailOpen;
             return (
               <div
@@ -232,52 +235,64 @@ export default function Page() {
                 aria-label={label}
               >
                 <h4>
-                  <Icon />
-                  {label}
-                  <span>{items.length}</span>
+                  <button
+                    aria-expanded={!groupClosed[groupKey]}
+                    onClick={() =>
+                      setGroupClosed((old) => ({
+                        ...old,
+                        [groupKey]: !old[groupKey],
+                      }))
+                    }
+                  >
+                    <Icon />
+                    {label}
+                    <span>{items.length}</span>
+                    <ChevronRight />
+                  </button>
                 </h4>
-                {!items.length && (
+                {!groupClosed[groupKey] && !items.length && (
                   <p>{unread ? "All caught up" : "No read briefs yet"}</p>
                 )}
-                {items.map((x) => (
-                  <div className="row savedRow" key={x.id}>
-                    <button
-                      className={draft.id === x.id ? "active" : ""}
-                      onClick={() => attend(x)}
-                    >
-                      {unread && <i className="unreadDot" />}
-                      {x.mail ? (
-                        <span className="clientName" title={x.mail.address}>
-                          {x.mail.name}
-                          <small>
-                            {x.sent ? "Sent · " : ""}
-                            {x.asset || "No subject"}
-                          </small>
-                        </span>
-                      ) : (
-                        <span>
-                          {x.asset.trim() ||
-                            x.imported?.client ||
-                            "Untitled brief"}
-                        </span>
-                      )}
-                    </button>
-                    <button
-                      className="markBrief"
-                      title={unread ? "Mark as read" : "Mark as unread"}
-                      aria-label={`Mark ${x.mail?.name || x.asset || "brief"} as ${unread ? "read" : "unread"}`}
-                      onClick={() => mark(x, !unread)}
-                    >
-                      {unread ? <MailOpen /> : <Mail />}
-                    </button>
-                    <button
-                      aria-label={"Delete " + x.asset}
-                      onClick={() => remove(x.id!)}
-                    >
-                      <Trash2 />
-                    </button>
-                  </div>
-                ))}
+                {!groupClosed[groupKey] &&
+                  items.map((x) => (
+                    <div className="row savedRow" key={x.id}>
+                      <button
+                        className={draft.id === x.id ? "active" : ""}
+                        onClick={() => attend(x)}
+                      >
+                        {unread && <i className="unreadDot" />}
+                        {x.mail ? (
+                          <span className="clientName" title={x.mail.address}>
+                            {x.mail.name}
+                            <small>
+                              {x.sent ? "Sent · " : ""}
+                              {x.asset || "No subject"}
+                            </small>
+                          </span>
+                        ) : (
+                          <span>
+                            {x.asset.trim() ||
+                              x.imported?.client ||
+                              "Untitled brief"}
+                          </span>
+                        )}
+                      </button>
+                      <button
+                        className="markBrief"
+                        title={unread ? "Mark as read" : "Mark as unread"}
+                        aria-label={`Mark ${x.mail?.name || x.asset || "brief"} as ${unread ? "read" : "unread"}`}
+                        onClick={() => mark(x, !unread)}
+                      >
+                        {unread ? <MailOpen /> : <Mail />}
+                      </button>
+                      <button
+                        aria-label={"Delete " + x.asset}
+                        onClick={() => remove(x.id!)}
+                      >
+                        <Trash2 />
+                      </button>
+                    </div>
+                  ))}
               </div>
             );
           })}
@@ -396,63 +411,79 @@ export default function Page() {
             </p>
           )}
           {notice && <p role="alert">{notice}</p>}
-          {draft.live && (
-            <Gmail
-              busy={busy}
-              authorize={authorize}
-              knownThread={(thread) =>
-                latest.current.some(
-                  (x) =>
-                    x.mail?.thread === thread &&
-                    !!x.brief &&
-                    x.brief.verdict !== "none",
-                )
-              }
-              exists={(id) => latest.current.some((x) => x.mail?.id === id)}
-              complete={(item, display) => {
-                if (latest.current.some((x) => x.mail?.id === item.mail?.id))
+          <div className="imports">
+            {draft.live && (
+              <Gmail
+                busy={busy}
+                authorize={authorize}
+                knownThread={(thread) =>
+                  latest.current.some(
+                    (x) =>
+                      x.mail?.thread === thread &&
+                      !!x.brief &&
+                      x.brief.verdict !== "none",
+                  )
+                }
+                exists={(id) => latest.current.some((x) => x.mail?.id === id)}
+                complete={(item, display) => {
+                  if (latest.current.some((x) => x.mail?.id === item.mail?.id))
+                    return true;
+                  item = { ...item, unread: true };
+                  if (!persist([item, ...latest.current])) return false;
+                  if (
+                    display &&
+                    !busy &&
+                    !dirty &&
+                    !draft.id &&
+                    !draft.feedback
+                  )
+                    open(item);
                   return true;
-                item = { ...item, unread: true };
-                if (!persist([item, ...latest.current])) return false;
-                if (display && !busy && !dirty && !draft.id && !draft.feedback)
-                  open(item);
-                return true;
-              }}
-              safe={!busy && !dirty && !draft.id && !draft.feedback}
-              importText={(
-                feedback,
-                asset,
-                mail: Origin | undefined,
-                imported,
-              ) => {
-                if (
-                  busy ||
-                  (dirty &&
-                    !confirm("Replace unsaved changes with Gmail feedback?"))
-                )
-                  return false;
-                set({ ...blank, feedback, asset, mail, imported, live: true });
-                restart((n) => n + 1);
+                }}
+                safe={!busy && !dirty && !draft.id && !draft.feedback}
+                importText={(
+                  feedback,
+                  asset,
+                  mail: Origin | undefined,
+                  imported,
+                ) => {
+                  if (
+                    busy ||
+                    (dirty &&
+                      !confirm("Replace unsaved changes with Gmail feedback?"))
+                  )
+                    return false;
+                  set({
+                    ...blank,
+                    feedback,
+                    asset,
+                    mail,
+                    imported,
+                    live: true,
+                  });
+                  restart((n) => n + 1);
+                  change(true);
+                  return true;
+                }}
+              />
+            )}
+            <WhatsAppImport
+              key={String(draft.live)}
+              live={draft.live}
+              busy={busy}
+              dirty={dirty}
+              onImport={(feedback, client, time, creative) => {
+                loadDraft({
+                  ...blank,
+                  live: draft.live,
+                  feedback,
+                  creative,
+                  imported: { source: "WhatsApp export", client, time },
+                });
                 change(true);
-                return true;
               }}
             />
-          )}
-          <WhatsAppImport
-            key={String(draft.live)}
-            live={draft.live}
-            busy={busy}
-            dirty={dirty}
-            onImport={(feedback, client, time,creative) => {
-              loadDraft({
-                ...blank,
-                live: draft.live,
-                feedback,
-                creative,imported: { source: "WhatsApp export", client, time },
-              });
-              change(true);
-            }}
-          />
+          </div>
           <Editor
             busy={busy}
             wait={wait}

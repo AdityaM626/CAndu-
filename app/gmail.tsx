@@ -331,7 +331,7 @@ export default function Gmail({
           </button>
           {!token ? (
             <span>
-              Find revision requests automatically or select emails manually.
+              Scan for revisions or choose a conversation.
             </span>
           ) : (
             <>

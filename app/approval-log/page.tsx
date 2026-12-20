@@ -46,7 +46,9 @@ function QuoteText({ row }: { row: ApprovalRecord }) {
 function Decision({ row }: { row: ApprovalRecord }) {
   return (
     <>
-      {titles[row.decision]}
+      <span className="decisionBadge" data-verdict={row.decision}>
+        {titles[row.decision]}
+      </span>
       {row.approvals.some((a) => a.informal) && (
         <b className="informalTag">Informal</b>
       )}
@@ -281,7 +283,7 @@ export default function Log() {
                   <tbody>
                     {visible.map((r) => (
                       <tr key={r.id}>
-                        <td>
+                        <td data-label="Label">
                           <a href={"#" + r.id}>{r.label || "Untitled"}</a>
                           {replacements.has(r.id) && (
                             <div>
@@ -291,15 +293,15 @@ export default function Log() {
                             </div>
                           )}
                         </td>
-                        <td>{r.client_name || "—"}</td>
-                        <td>
+                        <td data-label="Client">{r.client_name || "—"}</td>
+                        <td data-label="Decision">
                           <Decision row={r} />
                         </td>
-                        <td>
+                        <td data-label="Message time">
                           {r.message_time || "time of message not captured"}
                         </td>
-                        <td>{date(r.recorded_at)}</td>
-                        <td>
+                        <td data-label="Recorded">{date(r.recorded_at)}</td>
+                        <td data-label="Source">
                           {sources[r.source]}
                           {r.model === "mock" ? " · Mock" : ""}
                         </td>

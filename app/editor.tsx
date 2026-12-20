@@ -517,7 +517,10 @@ export default function Editor({
         )}
         {result && !busy && (
           <>
-            <section className="decision">
+            <section
+              className="decision"
+              data-verdict={consistent(result) ? result.verdict : "unclear"}
+            >
               <div>
                 <small>Client decision</small>
                 <h2>
@@ -691,8 +694,8 @@ export default function Editor({
           ) : (
             <div className="recordSave">
               <p>
-                Saving a record stores the label, caption, client, feedback and
-                reviewed brief in Supabase. No email is sent.
+                Supabase saves the reviewed brief, label, caption, client,
+                feedback and any file fingerprint. No email is sent.
               </p>
               <button
                 type="button"

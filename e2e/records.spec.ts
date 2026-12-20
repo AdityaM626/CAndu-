@@ -72,6 +72,13 @@ test("review the invented chat, save, correct, export and isolate workspaces", a
   const output = await readFile(await (await event).path(), "utf8");
   expect(output).toContain("Tara Rao");
   expect(output.split("\r\n")).toHaveLength(2);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await expect(page.locator(".decisionBadge")).toBeVisible();
+  expect(
+    await page
+      .locator(".logTable")
+      .evaluate((el) => el.scrollWidth <= el.clientWidth),
+  ).toBe(true);
   await link("Café launch");
   await expect(page.getByText(/by Tara Rao/)).toBeVisible();
   const other = await browser.newPage();

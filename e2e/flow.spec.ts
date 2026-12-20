@@ -206,6 +206,10 @@ test("saved examples and real briefs stay in separate Read and Unread lists", as
   await page.getByPlaceholder("Asset name or version").fill("Client project");
   await page.getByPlaceholder(/Paste/).fill("Please crop the image");
   await click("Save brief");
+  const readToggle = group("Read").getByRole("button", { name: /^Read/ });
+  await readToggle.click();
+  await expect(group("Read").getByText("Client project")).toHaveCount(0);
+  await readToggle.click();
   await click("Mark Client project as unread");
   await expect(group("Unread")).toContainText("Client project");
   await click("Mock mode");
