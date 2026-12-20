@@ -177,7 +177,9 @@ cases.push({
   verdict: "approved_with_changes",
   components: ["whole_post"],
   informal: false,
-  tasks: ["short.*caption"],
+  tasks: [
+    "(?=.*caption)(?=.*(?:short|trim|condens|cut down|reduc.*length|more concise|fewer words))",
+  ],
   questions: ["logo"],
   conflict: true,
   schedule: /friday/i,
@@ -451,12 +453,15 @@ export function assess(c: Case, b: Brief) {
       b.schedule_notes.some((n) => c.schedule!.test(n.note)),
       name + " scheduling",
     );
-  if (name === "Festival")
+  if (cases.includes(c) && name === "Festival")
     assert(
       b.approvals.some((a) => a.source_quote.includes("Baaki approved")),
       name + " approval quote",
     );
-  if (name === "Pending boss" || name === "Hedge" || name === "Check first")
+  if (
+    cases.includes(c) &&
+    ["Pending boss", "Hedge", "Check first"].includes(name)
+  )
     assert.equal(b.clarifying_questions.length, 1);
   if (c.conflict !== undefined)
     assert.equal(

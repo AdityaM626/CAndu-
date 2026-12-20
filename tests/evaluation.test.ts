@@ -4,7 +4,12 @@ import { cases, agencyCases } from "./cases";
 import { consistent } from "../lib/verdict";
 import { demo } from "../lib/demo";
 import { evaluateRequest, metrics, type Attempt } from "./evaluation";
-import { ProviderError, InvalidAnswer, generate } from "../lib/gemini";
+import {
+  ProviderError,
+  InvalidAnswer,
+  instructions,
+  generate,
+} from "../lib/gemini";
 test("agency evaluation definitions are complete and consistent", () => {
   assert.equal(agencyCases.length, 15);
   assert.equal(new Set(cases.map((c) => c.name)).size, cases.length);
@@ -189,4 +194,31 @@ test("score approvals separately from provider failures and exact verdicts", () 
   assert.equal(result.f1, 0.5);
   assert.equal(result.meanMs, 160);
   assert.equal(result.tokens, 75);
+});
+
+test("instructions contain no evaluation input of four or more words", () => {
+  const normalize = (text: string) =>
+    text
+      .normalize("NFKC")
+      .toLowerCase()
+      .match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
+  const prompt = " " + normalize(instructions).join(" ") + " ";
+  for (const c of cases) {
+    const words = normalize(c.feedback);
+    if (words.length >= 4)
+      assert(!prompt.includes(" " + words.join(" ") + " "), c.name);
+  }
+});
+
+test("caption reduction can be phrased in either order", () => {
+  const festival = cases.find((c) => c.name === "Festival")!;
+  const pattern = new RegExp(festival.tasks![0], "i");
+  for (const text of [
+    "Trim the caption",
+    "Make the caption shorter",
+    "Reduce the length of the caption",
+  ])
+    assert.match(text, pattern);
+  for (const text of ["Shorten the video", "Rewrite the caption"])
+    assert.doesNotMatch(text, pattern);
 });

@@ -1,3 +1,4 @@
+import { loadHoldout } from "./holdout";
 import { appendFileSync, writeFileSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 import { type Case, cases, assess } from "./cases";
@@ -8,13 +9,14 @@ import { evaluateRequest, metrics, type Result } from "./evaluation";
 async function run() {
   if (!process.env.GEMINI_API_KEY) throw Error("Set GEMINI_API_KEY first");
   const model = process.env.GEMINI_MODEL || "gemini-3.1-flash-lite";
-  const runs = Number(process.env.EVAL_RUNS || 1);
+  const privateRun = process.env.HOLDOUT_FILE !== undefined;
+  const runs = privateRun ? 1 : Number(process.env.EVAL_RUNS || 1);
   const interval = Number(process.env.EVAL_INTERVAL_MS || 4100);
-  const file = process.env.EVAL_LOG;
+  const file = privateRun ? undefined : process.env.EVAL_LOG;
   if (file) writeFileSync(file, "", { flag: "wx" });
-  const selected = cases.filter(
-    (c) => process.env.EVAL_SET !== "development" || !c.heldOut,
-  );
+  const selected = privateRun
+    ? loadHoldout(process.env.HOLDOUT_FILE!)
+    : cases.filter((c) => process.env.EVAL_SET !== "development" || !c.heldOut);
   const rows: Result[] = [];
   async function evaluate(c: Case, run: number) {
     const row: Result = {
@@ -66,13 +68,14 @@ async function run() {
     }
     rows.push(row);
     if (file) appendFileSync(file, JSON.stringify(row) + "\n");
-    console.log(
-      run,
-      c.name,
-      row.outcome,
-      row.reason || "",
-      JSON.stringify(row.actual),
-    );
+    if (!privateRun)
+      console.log(
+        run,
+        c.name,
+        row.outcome,
+        row.reason || "",
+        JSON.stringify(row.actual),
+      );
   }
   // Bound simultaneous calls, and space out starts even when responses are slow.
   const concurrency = Number(process.env.EVAL_CONCURRENCY || 1);
@@ -92,6 +95,10 @@ async function run() {
     await Promise.all(pending);
   }
   const stats = metrics(rows);
+  if (privateRun) {
+    console.log(JSON.stringify(stats));
+    return;
+  }
   for (const v of verdicts) {
     const group = rows.filter((r) => r.expected === v);
     console.log(
@@ -139,4 +146,11 @@ async function run() {
     "non-approval cases",
   );
 }
-void run();
+void run().catch((error) => {
+  console.error(
+    process.env.HOLDOUT_FILE !== undefined
+      ? "Holdout run failed. Check the external JSON format and configuration."
+      : error,
+  );
+  process.exitCode = 1;
+});

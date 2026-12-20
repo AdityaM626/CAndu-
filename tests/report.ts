@@ -25,11 +25,8 @@ function load(file: string, runs: number) {
   }
   return rows;
 }
-const baseline = load("baseline", 1),
-  improved = load("improved", 3),
-  flash = load("flash", 1);
-const groups = [baseline, improved, flash];
-const labels = ["Baseline Lite", "Revised Lite × 3", "Revised Flash"];
+const groups = [load("clean-prompt", 1)];
+const labels = ["Flash-Lite, single pass"];
 const pct = (x: number | null) =>
   x === null ? "N/A" : (100 * x).toFixed(1) + "%";
 const count = (a: number, n: number) =>
@@ -43,7 +40,7 @@ function line(name: string, values: (string | number)[]) {
 }
 console.log("# Phase 1 evaluation\n");
 console.log(
-  "All 50 cases are synthetic. A11–A15 were held out from prompt tuning. The baseline uses commit `3a7a853` with the same case file and evaluator as the revised runs. Original 35-case output is preserved separately in [original-35.log](original-35.log).",
+  "All 50 cases are synthetic. A11–A15 were held out from earlier prompt tuning. This report covers one run after the [prompt audit](prompt-audit.md). These are development scores. See [private evaluation instructions](holdout.md) for independent testing. Earlier runs remain archived separately. The previous multi-run experiment was stopped early.",
 );
 table("Measure", labels);
 const scores = groups.map(metrics);
@@ -103,23 +100,9 @@ console.log(
   "\nApproval detection treats approved and approved_with_changes as positive. Precision, recall and F1 use valid outputs only. False approvals use all expected negatives as denominator. Full passes include all required evidence, task, schedule, conflict and informal checks for the case. Rejected responses fail validation. Provider failures have no usable answer after a retry. Latency includes individual failed and retried requests, excluding delays between calls. Token totals use provider counts only. Missing usage is unknown.",
 );
 console.log("\n## Per-case reliability");
-table("Case", [
-  "Baseline",
-  "Lite 1",
-  "Lite 2",
-  "Lite 3",
-  "Lite passes",
-  "Flash",
-]);
-for (const c of cases) {
-  const results = improved.filter((r) => r.name === c.name);
-  const outcome = (g: Result[]) => g.find((r) => r.name === c.name)!.outcome;
-  line(c.name, [
-    outcome(baseline),
-    ...results.map((r) => r.outcome),
-    results.filter((r) => r.outcome === "pass").length + "/3",
-    outcome(flash),
-  ]);
+table("Case", ["Outcome", "Expected", "Returned"]);
+for (const row of groups[0]) {
+  line(row.name, [row.outcome, row.expected, row.actual?.verdict ?? "—"]);
 }
 console.log("\n## Failures\n");
 groups.forEach((group, i) => {
@@ -143,5 +126,5 @@ groups.forEach((group, i) => {
   }
 });
 console.log(
-  "\nRaw responses and request timings are in [baseline.jsonl](baseline.jsonl), [improved.jsonl](improved.jsonl) and [flash.jsonl](flash.jsonl). Rebuild the report with `npx tsx tests/report.ts`.",
+  "\nValidated responses and request timings are in [clean-prompt.jsonl](clean-prompt.jsonl). Rebuild the report with `npx tsx tests/report.ts`.",
 );
