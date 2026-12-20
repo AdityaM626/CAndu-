@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { sampleChat } from "../lib/whatsapp";
+import { macChat } from "../tests/mac-chat";
 import { strToU8, zipSync } from "fflate";
 
 const url = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
@@ -51,13 +51,16 @@ test("phone upload, selection, private generation, copy and saved attribution", 
     await page.screenshot({ path: info.outputPath(name + ".png") });
   };
   await checkScreen("upload");
+  await expect(
+    dialog.getByText(/Tested with an export from WhatsApp on Mac/),
+  ).toBeVisible();
   await expect(dialog.getByText("Try invented sample chat")).toHaveCount(0);
   await dialog.locator("input[type=file]").setInputFiles({
     name: "invented.zip",
     mimeType: "application/zip",
     buffer: Buffer.from(
       zipSync({
-        "chat.txt": strToU8(sampleChat),
+        "chat.txt": strToU8(macChat),
         "ignored.jpg": strToU8("private"),
       }),
     ),
@@ -73,6 +76,9 @@ test("phone upload, selection, private generation, copy and saved attribution", 
   await client.selectOption("Tara");
   await boxes.nth(4).check();
   await boxes.nth(3).check();
+  await expect(dialog.locator(".chatItem").nth(4)).toContainText(
+    "14/05/26, 2:15:09\u202fPM",
+  );
   await checkScreen("selection");
   await click("Use selected messages");
   const feedback =
@@ -87,7 +93,7 @@ test("phone upload, selection, private generation, copy and saved attribution", 
   await page.getByLabel(/reviewed the brief/).check();
   await click("Copy brief");
   const attribution =
-    "WhatsApp export · Tara · 2:15 PM (time as shown in the export)";
+    "WhatsApp export · Tara · 14/05/26, 2:15:09\u202fPM (time as shown in the export)";
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(
     attribution,
   );
@@ -126,6 +132,7 @@ test("sample, limit and paste fallback on a narrow phone", async ({ page }) => {
   await dialog.getByRole("checkbox").nth(3).check();
   await dialog.getByRole("checkbox").nth(4).check();
   await dialog.getByText("Use selected messages").click();
+  await expect(page.locator(".importInfo")).toContainText("14/05/26, 2:15 PM");
   await page.route("**/api/brief", (route) => route.abort());
   await page
     .getByRole("button", { name: "Generate brief", exact: true })
@@ -136,12 +143,13 @@ test("sample, limit and paste fallback on a narrow phone", async ({ page }) => {
   await page.getByRole("button", { name: "Save brief", exact: true }).click();
   await page.getByRole("button", { name: "Gemini", exact: true }).click();
   await page.getByText("Import from WhatsApp").click();
-  await upload(sampleChat.replace("Thanks!", "x".repeat(5001)));
+  await upload(macChat.replace("Thanks!", "x".repeat(5001)));
   await dialog.getByRole("combobox").selectOption("Tara");
   await dialog.getByRole("checkbox").nth(1).check();
   await expect(dialog.getByText("Use selected messages")).toBeDisabled();
   await dialog.getByText("Change file").click();
-  await upload("Unrecognized");
+  await upload(macChat + "\n[bad timestamp] Tara: Extra text");
+  await expect(dialog.getByRole("checkbox")).toHaveCount(0);
   await dialog.getByText("Paste instead").click();
   await expect(page.getByPlaceholder(/Paste/)).toBeFocused();
 });

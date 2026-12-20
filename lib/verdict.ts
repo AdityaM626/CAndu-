@@ -64,6 +64,8 @@ export function summary(b: Brief) {
   for (const question of b.clarifying_questions) open.add(question.component);
   if (b.schedule_notes.length) open.add("schedule");
   const approved = new Set(b.approvals.map((a) => a.component));
+  if (!b.schedule_notes.length && !approved.has("schedule"))
+    open.delete("schedule");
   const pending = components.filter((c) => open.has(c)).map(componentName);
   if (approved.has("whole_post")) {
     if (!open.size) return "Approved: whole post.";
@@ -80,7 +82,11 @@ export function summary(b: Brief) {
     ? "Approved: " + clear.map(componentName).join(", ") + "."
     : "No approval confirmed.";
   const missing = components.filter(
-    (c) => c !== "whole_post" && !clear.includes(c) && !open.has(c),
+    (c) =>
+      c !== "whole_post" &&
+      c !== "schedule" &&
+      !clear.includes(c) &&
+      !open.has(c),
   );
   return [
     confirmed,

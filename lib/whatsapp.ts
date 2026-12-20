@@ -48,16 +48,16 @@ export function selectedFeedback(
 // Invented fixture only. The marker prevents treating an unknown export as this format.
 const marker = "Revision Brief | Invented chat";
 export const sampleChat = `${marker}
-09:00 | system | Messages are encrypted
-09:01 | system | Kabir added Tara
-09:02 | Kabir | Sharing the café launch reel, version three.
-09:03 | Kabir | <media omitted>
-09:05 | Tara | Thanks! I’ll watch it after lunch.
-14:10 | Kabir | How does the new cover look?
-2:14 PM | Tara | The cover artwork is approved.
-2:15 PM | Tara | Please trim the caption.
+14/05/26, 09:00 | system | Messages are encrypted
+14/05/26, 09:01 | system | Kabir added Tara
+14/05/26, 09:02 | Kabir | Sharing the café launch reel, version three.
+14/05/26, 09:03 | Kabir | <media omitted>
+14/05/26, 09:05 | Tara | Thanks! I’ll watch it after lunch.
+14/05/26, 14:10 | Kabir | How does the new cover look?
+14/05/26, 2:14 PM | Tara | The cover artwork is approved.
+14/05/26, 2:15 PM | Tara | Please trim the caption.
 Keep the café name in the first line.
-14:18 | Kabir | I’ll send the updated copy today.`;
+14/05/26, 14:18 | Kabir | I’ll send the updated copy today.`;
 
 type ChatLine =
   | { kind: "message"; message: ChatMessage }
@@ -75,7 +75,7 @@ const invented: Format = {
     if (line === marker) return { kind: "skip" };
     if (!line.includes(" | ")) return { kind: "continuation", text: line };
     const parts =
-      /^((?:[01]\d|2[0-3]):[0-5]\d|(?:0?[1-9]|1[0-2]):[0-5]\d [AP]M) \| ([^|]+) \| (.*)$/.exec(
+      /^(\d{2}\/\d{2}\/\d{2}, (?:(?:[01]\d|2[0-3]):[0-5]\d|(?:0?[1-9]|1[0-2]):[0-5]\d [AP]M)) \| ([^|]+) \| (.*)$/.exec(
         line,
       );
     if (!parts || !parts[2].trim()) throw Error("Unreadable sample line");
@@ -85,7 +85,40 @@ const invented: Format = {
     return { kind: "message", message: { time, sender, text } };
   },
 };
-const formats: Format[] = [invented];
+// The timestamp is a display string. Keep the original spacing, including U+202F.
+const macHeader =
+  /^\u200e?\[((?:0?[1-9]|[12]\d|3[01])\/(?:0?[1-9]|1[0-2])\/\d{2}, (?:0?[1-9]|1[0-2]):[0-5]\d:[0-5]\d[ \u202f][AP]M)\] ([^:\r\n]+): (.*)$/;
+const mac: Format = {
+  matches: (first) => macHeader.test(first),
+  classify(line) {
+    const parts = macHeader.exec(line);
+    if (!parts) return { kind: "continuation", text: line };
+    const [, time, sender, body] = parts;
+    if (!sender.trim()) throw Error("Missing sender");
+    const text = body.replace(/\s*\u200e?<attached: [^<>]+>$/, "");
+    if (
+      /^\u200e(?:Messages and calls are end-to-end encrypted\.|.+ (?:created group |added |changed the group (?:name|description)))/.test(
+        body,
+      )
+    )
+      return { kind: "skip" };
+    if (!text && body.includes("<attached: ")) return { kind: "skip" };
+    if (
+      /^\u200e?(?:<media omitted>|(?:image|video|audio|sticker|media) omitted)$/i.test(
+        text,
+      )
+    )
+      return { kind: "skip" };
+    if (text.startsWith("\u200e") || text.includes("<attached:"))
+      throw Error("Unknown WhatsApp event or attachment");
+    return { kind: "message", message: { sender, time, text } };
+  },
+};
+const formats: Format[] = [invented, mac];
+
+// Plain lines can continue a message. A second header format must never be folded into it.
+const headerLike =
+  /^[\s\u200e\u200f]*(?:\[|\d{1,4}[./-]\d{1,2}[./-]\d{1,4}.*\d:\d|<attached:)/;
 
 export function parseChat(text: string): ChatMessage[] {
   const lines = text.replace(/^\uFEFF/, "").split(/\r\n?|\n/);
@@ -93,18 +126,30 @@ export function parseChat(text: string): ChatMessage[] {
   if (!format) return [];
   const messages: ChatMessage[] = [];
   let current: ChatMessage | undefined;
-  for (const line of lines) {
-    const entry = format.classify(line);
-    if (entry.kind === "continuation") {
-      if (current) current.text += "\n" + entry.text;
-    } else {
-      current = entry.kind === "message" ? entry.message : undefined;
-      if (current) messages.push(current);
+  for (const [index, line] of lines.entries()) {
+    try {
+      const entry = format.classify(line);
+      if (entry.kind === "continuation") {
+        if (headerLike.test(line) || (!current && line.trim()))
+          throw Error("Unrecognised message boundary");
+        if (current) current.text += "\n" + entry.text;
+      } else {
+        current = entry.kind === "message" ? entry.message : undefined;
+        if (current) {
+          if (!current.text.trim()) throw Error("Empty message");
+          messages.push(current);
+        }
+      }
+    } catch (error) {
+      throw Error(
+        "Line " +
+          (index + 1) +
+          ": " +
+          (error instanceof Error ? error.message : "Invalid chat"),
+      );
     }
   }
-  return messages
-    .map((m) => ({ ...m, text: m.text.trimEnd() }))
-    .filter((m) => m.text.trim());
+  return messages.map((m) => ({ ...m, text: m.text.trimEnd() }));
 }
 
 // Local responses for the invented conversation only.
@@ -134,13 +179,11 @@ export function sampleBrief(
         ]
       : [],
     edit_tasks: edits
-      ? messages[4].text
-          .split("\n")
-          .map((text) => ({
-            component: "caption",
-            task: text,
-            source_quote: text,
-          }))
+      ? messages[4].text.split("\n").map((text) => ({
+          component: "caption",
+          task: text,
+          source_quote: text,
+        }))
       : [],
     clarifying_questions: [],
     schedule_notes: [],

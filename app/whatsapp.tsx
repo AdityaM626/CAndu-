@@ -79,7 +79,7 @@ export default function WhatsAppImport({
           </button>
           <span>
             {live
-              ? "Real export formats are pending. Paste client feedback below for now."
+              ? "Choose client replies from a .txt or .zip export."
               : "Explore an invented conversation on this device."}
           </span>
         </div>
@@ -113,18 +113,24 @@ export default function WhatsAppImport({
               </button>
             )}
             {live && (
-              <label>
-                Choose a .txt or .zip file
-                <input
-                  type="file"
-                  accept=".txt,.zip"
-                  onChange={(e) => {
-                    const file = e.currentTarget.files?.[0];
-                    e.currentTarget.value = "";
-                    if (file) void load(file);
-                  }}
-                />
-              </label>
+              <>
+                <p>
+                  Tested with an export from WhatsApp on Mac. Exports from
+                  Android or iPhone may not read correctly.
+                </p>
+                <label>
+                  Choose a .txt or .zip file
+                  <input
+                    type="file"
+                    accept=".txt,.zip"
+                    onChange={(e) => {
+                      const file = e.currentTarget.files?.[0];
+                      e.currentTarget.value = "";
+                      if (file) void load(file);
+                    }}
+                  />
+                </label>
+              </>
             )}
           </>
         )}

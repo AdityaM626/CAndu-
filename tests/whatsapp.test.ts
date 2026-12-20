@@ -58,12 +58,12 @@ test("invented chat skips notices and media, preserving senders, multiline repli
   assert.deepEqual(
     rows.map((m) => [m.sender, m.time]),
     [
-      ["Kabir", "09:02"],
-      ["Tara", "09:05"],
-      ["Kabir", "14:10"],
-      ["Tara", "2:14 PM"],
-      ["Tara", "2:15 PM"],
-      ["Kabir", "14:18"],
+      ["Kabir", "14/05/26, 09:02"],
+      ["Tara", "14/05/26, 09:05"],
+      ["Kabir", "14/05/26, 14:10"],
+      ["Tara", "14/05/26, 2:14 PM"],
+      ["Tara", "14/05/26, 2:15 PM"],
+      ["Kabir", "14/05/26, 14:18"],
     ],
   );
   assert.equal(
@@ -77,4 +77,37 @@ test("invented chat skips notices and media, preserving senders, multiline repli
   assert.deepEqual(parseChat(await readExport(file)), rows);
   assert.deepEqual(parseChat("An unknown chat format"), []);
   assert.throws(() => parseChat(sampleChat.replace("09:02", "25:77")));
+});
+
+import { macChat } from "./mac-chat";
+
+test("Mac archive keeps raw dates, direction-marked captions and line breaks", async () => {
+  const rows = parseChat(
+    await readExport(zip({ "chat.txt": macChat, "cover.jpg": "ignore" })),
+  );
+  assert.deepEqual(
+    rows.map((m) => m.sender),
+    ["Kabir", "Tara", "Kabir", "Tara", "Tara", "Kabir"],
+  );
+  assert.equal(rows[0].time, "14/05/26, 9:02:00\u202fAM");
+  assert.equal(rows[3].text, "The cover artwork is approved.");
+  assert.equal(
+    rows[4].text,
+    "Please trim the caption.\nKeep the café name in the first line.",
+  );
+  assert.equal(rows[5].time, "14/05/26, 2:18:00\u202fPM");
+  assert.equal(
+    parseChat(macChat.replace("The cover artwork is approved. ", "")).length,
+    5,
+  );
+});
+test("mixed or broken exports fail instead of returning partial messages", () => {
+  for (const tail of [
+    "[14/05/26, broken] Tara: Text",
+    "14/05/26, 12:05 - Tara: Other format",
+    "[14/05/26, 2:20:00 PM] Missing sender",
+    "[14/05/26, 2:20:00 PM] Studio: \u200eUnknown event",
+  ]) {
+    assert.throws(() => parseChat(macChat + "\n" + tail), /Line 13/);
+  }
 });

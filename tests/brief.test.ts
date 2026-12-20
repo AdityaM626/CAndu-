@@ -361,3 +361,58 @@ test("short client replies require existing Gmail thread context", () => {
     assert.equal(feedbackMessage(email, true)?.text, text);
   }
 });
+
+test("schedule appears only with a note or schedule approval", () => {
+  const brief = {
+    ...demo,
+    verdict: "approved" as const,
+    edit_tasks: [],
+    clarifying_questions: [],
+    approvals: [
+      {
+        component: "creative" as const,
+        informal: false,
+        source_quote: "Artwork approved",
+      },
+    ],
+  };
+  assert.equal(
+    summary(brief),
+    "Approved: creative. Not yet approved: caption.",
+  );
+  assert.equal(
+    summary({
+      ...brief,
+      approvals: [{ ...brief.approvals[0], component: "caption" }],
+    }),
+    "Approved: caption. Not yet approved: creative.",
+  );
+  assert.match(
+    summary({
+      ...brief,
+      schedule_notes: [{ note: "Hold", source_quote: "Hold" }],
+    }),
+    /Open: schedule/,
+  );
+  assert.match(
+    summary({
+      ...brief,
+      approvals: [{ ...brief.approvals[0], component: "schedule" }],
+    }),
+    /Approved: schedule/,
+  );
+  assert.doesNotMatch(
+    summary({
+      ...brief,
+      clarifying_questions: [
+        {
+          component: "schedule",
+          question: "When?",
+          source_quote: "When?",
+          conflict: false,
+        },
+      ],
+    }),
+    /schedule/,
+  );
+});
