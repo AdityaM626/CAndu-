@@ -40,6 +40,7 @@ test("phone upload, selection, private generation, copy and saved attribution", 
   await page.goto(url);
   const click = (name: string) =>
     page.getByRole("button", { name, exact: true }).click();
+  await click("Gemini");
   await click("Import from WhatsApp");
   const dialog = page.getByRole("dialog");
   const checkScreen = async (name: string) => {
@@ -50,6 +51,7 @@ test("phone upload, selection, private generation, copy and saved attribution", 
     await page.screenshot({ path: info.outputPath(name + ".png") });
   };
   await checkScreen("upload");
+  await expect(dialog.getByText("Try invented sample chat")).toHaveCount(0);
   await dialog.locator("input[type=file]").setInputFiles({
     name: "invented.zip",
     mimeType: "application/zip",
@@ -120,7 +122,20 @@ test("sample, limit and paste fallback on a narrow phone", async ({ page }) => {
       mimeType: "text/plain",
       buffer: Buffer.from(text),
     });
-  await dialog.getByText("Change file").click();
+  await dialog.getByRole("combobox").selectOption("Tara");
+  await dialog.getByRole("checkbox").nth(3).check();
+  await dialog.getByRole("checkbox").nth(4).check();
+  await dialog.getByText("Use selected messages").click();
+  await page.route("**/api/brief", (route) => route.abort());
+  await page
+    .getByRole("button", { name: "Generate brief", exact: true })
+    .click();
+  await expect(page.locator(".decision h2")).toHaveText(
+    "Approved with changes",
+  );
+  await page.getByRole("button", { name: "Save brief", exact: true }).click();
+  await page.getByRole("button", { name: "Gemini", exact: true }).click();
+  await page.getByText("Import from WhatsApp").click();
   await upload(sampleChat.replace("Thanks!", "x".repeat(5001)));
   await dialog.getByRole("combobox").selectOption("Tara");
   await dialog.getByRole("checkbox").nth(1).check();

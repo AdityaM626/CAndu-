@@ -60,6 +60,7 @@ test("Gmail imports only selected text before generation", async ({ page }) => {
     }),
   );
   await page.goto(process.env.GMAIL_TEST_URL!);
+  await page.getByRole("button", { name: "Gemini", exact: true }).click();
   await page.getByRole("button", { name: "Import from Gmail" }).click();
   await page.getByLabel("Read feedback automatically").uncheck();
   for (const name of ["Connect Gmail", "Launch feedback"])
@@ -69,7 +70,9 @@ test("Gmail imports only selected text before generation", async ({ page }) => {
   await expect(page.getByPlaceholder(/Paste/)).toHaveValue(
     "Change price to ₹500",
   );
-  await expect(page.getByPlaceholder(/Launch reel/)).toHaveValue("Launch");
+  await expect(page.getByPlaceholder("Asset name or version")).toHaveValue(
+    "Launch",
+  );
   await expect(
     page.getByRole("button", { name: "Gemini", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
@@ -148,6 +151,7 @@ test("automatic import skips bulk mail and preserves changes on refresh", async 
     });
   });
   await page.goto(process.env.GMAIL_TEST_URL!);
+  await page.getByRole("button", { name: "Gemini", exact: true }).click();
   const button = (name: string) =>
     page.getByRole("button", { name, exact: true });
   await button("Import from Gmail").click();
@@ -277,6 +281,7 @@ test("only an existing brief thread captures a short approval as a draft", async
     return r.fulfill({ json: { messages } });
   });
   await page.goto(process.env.GMAIL_TEST_URL!);
+  await page.getByRole("button", { name: "Gemini", exact: true }).click();
   await page.getByRole("button", { name: "Import from Gmail" }).click();
   await page.getByRole("button", { name: "Connect Gmail" }).click();
   await expect(page.locator(".decision h2")).toHaveText("Approved");

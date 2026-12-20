@@ -106,3 +106,43 @@ export function parseChat(text: string): ChatMessage[] {
     .map((m) => ({ ...m, text: m.text.trimEnd() }))
     .filter((m) => m.text.trim());
 }
+
+// Local responses for the invented conversation only.
+export function sampleBrief(
+  feedback: string,
+): import("./demo").Brief | undefined {
+  const messages = parseChat(sampleChat);
+  const chosen = feedback.split("\n\n");
+  if (!chosen.every((text) => messages.some((m) => m.text === text))) return;
+  const approved = chosen.includes(messages[3].text);
+  const edits = chosen.includes(messages[4].text);
+  return {
+    verdict: approved
+      ? edits
+        ? "approved_with_changes"
+        : "approved"
+      : edits
+        ? "changes_requested"
+        : "none",
+    approvals: approved
+      ? [
+          {
+            component: "creative",
+            informal: false,
+            source_quote: messages[3].text,
+          },
+        ]
+      : [],
+    edit_tasks: edits
+      ? messages[4].text
+          .split("\n")
+          .map((text) => ({
+            component: "caption",
+            task: text,
+            source_quote: text,
+          }))
+      : [],
+    clarifying_questions: [],
+    schedule_notes: [],
+  };
+}

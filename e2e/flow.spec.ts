@@ -149,6 +149,7 @@ test("legacy checklists remain accessible without invented approval", async ({
     ),
   );
   await page.goto(baseURL);
+  await page.getByRole("button", { name: "Gemini", exact: true }).click();
   await page.getByRole("button", { name: "Old campaign", exact: true }).click();
   await expect(page.getByText(/Older brief/)).toBeVisible();
   await expect(page.getByLabel("Complete task 1")).toBeChecked();
@@ -156,7 +157,7 @@ test("legacy checklists remain accessible without invented approval", async ({
   await expect(page.getByLabel(/reviewed the brief/)).toBeDisabled();
 });
 
-test("in-page mode confirmation keeps feedback and supports cancellation", async ({
+test("mode confirmation isolates drafts and supports cancellation", async ({
   page,
 }) => {
   await page.goto(baseURL);
@@ -169,15 +170,48 @@ test("in-page mode confirmation keeps feedback and supports cancellation", async
   await expect(dialog).toBeVisible();
   await click("Cancel");
   await expect(dialog).toBeHidden();
+  await expect(feedback).toHaveValue("Please crop the cover");
   await expect(
     page.getByRole("button", { name: "Mock mode", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
   await click("Gemini");
   await click("Switch mode");
-  await expect(feedback).toHaveValue("Please crop the cover");
+  await expect(feedback).toHaveValue("");
   await feedback.fill("Revised text");
   await click("Mock mode");
   await expect(dialog).toBeVisible();
   await click("Switch mode");
-  await expect(feedback).toHaveValue("Revised text");
+  await expect(feedback).toHaveValue(example);
+});
+
+test("saved examples and real briefs stay in separate Read and Unread lists", async ({
+  page,
+}) => {
+  await page.goto(baseURL);
+  const click = (name: string) =>
+    page.getByRole("button", { name, exact: true }).click();
+  const group = (name: string) =>
+    page.getByRole("group", { name, exact: true });
+  await click("Save brief");
+  await expect(group("Read")).toContainText("Launch reel");
+  await click("Gemini");
+  await expect(page.getByText("Examples", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Load example")).toHaveCount(0);
+  await expect(group("Read")).toContainText("No read briefs yet");
+  await expect(group("Unread")).toContainText("All caught up");
+  await click("New brief");
+  await expect(
+    page.getByRole("button", { name: "Gemini", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await page.getByPlaceholder("Asset name or version").fill("Client project");
+  await page.getByPlaceholder(/Paste/).fill("Please crop the image");
+  await click("Save brief");
+  await click("Mark Client project as unread");
+  await expect(group("Unread")).toContainText("Client project");
+  await click("Mock mode");
+  await expect(group("Unread")).not.toContainText("Client project");
+  await expect(group("Read")).toContainText("Launch reel");
+  await click("Gemini");
+  await click("Client project");
+  await expect(group("Read")).toContainText("Client project");
 });

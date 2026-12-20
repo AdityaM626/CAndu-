@@ -23,6 +23,7 @@ import {
   componentName,
   titles,
 } from "../lib/verdict";
+import { sampleBrief } from "../lib/whatsapp";
 import { sendReply } from "../lib/gmail";
 import { samples, limit, replyFor, type Draft } from "../lib/demo";
 export default function Editor({
@@ -103,7 +104,12 @@ export default function Editor({
     edit({ feedback, brief: undefined, done: [], reply: undefined });
   }
   async function generate() {
-    const fixture = samples.find((s) => s.feedback === feedback);
+    const fixture = live
+      ? undefined
+      : (samples.find((s) => s.feedback === feedback)?.brief ??
+        (draft.imported?.source === "WhatsApp export"
+          ? sampleBrief(feedback)
+          : undefined));
     if (!live && !fixture)
       return fail(
         "Mock mode supports unchanged examples only. Switch to Gemini for custom feedback.",
@@ -113,8 +119,7 @@ export default function Editor({
       !confirm("Regenerate and replace the current checklist and reply?")
     )
       return;
-    if (!live)
-      return edit({ brief: fixture!.brief, done: [], reply: undefined });
+    if (!live) return edit({ brief: fixture!, done: [], reply: undefined });
     wait(true);
     fail("");
     try {
@@ -259,25 +264,27 @@ export default function Editor({
               <MessagesSquare />
               Client feedback
             </h2>
-            <button
-              disabled={busy}
-              className="link"
-              onClick={() =>
-                edit({
-                  feedback: samples[0].feedback,
-                  mail: undefined,
-                  imported: undefined,
-                  id: undefined,
-                  sent: undefined,
-                  brief: undefined,
-                  reply: undefined,
-                  done: [],
-                })
-              }
-            >
-              <FileText />
-              Load example
-            </button>
+            {!live && (
+              <button
+                disabled={busy}
+                className="link"
+                onClick={() =>
+                  edit({
+                    feedback: samples[0].feedback,
+                    mail: undefined,
+                    imported: undefined,
+                    id: undefined,
+                    sent: undefined,
+                    brief: undefined,
+                    reply: undefined,
+                    done: [],
+                  })
+                }
+              >
+                <FileText />
+                Load example
+              </button>
+            )}
           </div>
           <label>
             Asset / version <span>(optional)</span>
@@ -285,7 +292,9 @@ export default function Editor({
               maxLength={100}
               disabled={busy}
               value={asset}
-              placeholder="e.g. Launch reel · V2"
+              placeholder={
+                live ? "Asset name or version" : "e.g. Launch reel · V2"
+              }
               onChange={(e) => edit({ asset: e.target.value })}
             />
           </label>

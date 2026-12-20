@@ -14,10 +14,12 @@ const pageSize = 100;
 
 export default function WhatsAppImport({
   busy,
+  live,
   dirty,
   onImport,
 }: {
   busy: boolean;
+  live: boolean;
   dirty: boolean;
   onImport: (feedback: string, client: string, time: string) => void;
 }) {
@@ -76,8 +78,9 @@ export default function WhatsAppImport({
             <MessagesSquare /> Import from WhatsApp
           </button>
           <span>
-            Try the invented chat. Real WhatsApp export formats are still
-            pending.
+            {live
+              ? "Real export formats are pending. Paste client feedback below for now."
+              : "Explore an invented conversation on this device."}
           </span>
         </div>
       </div>
@@ -93,31 +96,36 @@ export default function WhatsAppImport({
         </div>
         {!messages.length && (
           <>
-            <p>
-              Read on this device. Only selected message text goes to Gemini
-              when you generate a brief.
-            </p>
-            <button
-              className="outline sampleChat"
-              onClick={() => void load(new File([sampleChat], "invented.txt"))}
-            >
-              Try invented sample chat
-            </button>
-            <p>
-              Sample format only for now. Real WhatsApp formats are pending.
-            </p>
-            <label>
-              Choose a .txt or .zip file
-              <input
-                type="file"
-                accept=".txt,.zip"
-                onChange={(e) => {
-                  const file = e.currentTarget.files?.[0];
-                  e.currentTarget.value = "";
-                  if (file) void load(file);
-                }}
-              />
-            </label>
+            {live && (
+              <p>
+                Read on this device. Only selected message text goes to Gemini
+                when you generate a brief.
+              </p>
+            )}
+            {!live && (
+              <button
+                className="outline sampleChat"
+                onClick={() =>
+                  void load(new File([sampleChat], "invented.txt"))
+                }
+              >
+                Try invented sample chat
+              </button>
+            )}
+            {live && (
+              <label>
+                Choose a .txt or .zip file
+                <input
+                  type="file"
+                  accept=".txt,.zip"
+                  onChange={(e) => {
+                    const file = e.currentTarget.files?.[0];
+                    e.currentTarget.value = "";
+                    if (file) void load(file);
+                  }}
+                />
+              </label>
+            )}
           </>
         )}
         {loading && <p role="status">Reading chat on this device…</p>}
@@ -147,7 +155,7 @@ export default function WhatsAppImport({
                 {messages.length} messages · {senders.length} senders
               </span>
               <button className="link" onClick={reset}>
-                Change file
+                {live ? "Change file" : "Restart sample"}
               </button>
             </div>
             <p>Message time as shown in the export</p>
@@ -231,7 +239,11 @@ export default function WhatsAppImport({
                 Select fewer messages to fit the feedback limit.
               </p>
             )}
-            <p>Only selected text goes to Gemini when you generate a brief.</p>
+            <p>
+              {live
+                ? "Only selected text goes to Gemini when you generate a brief."
+                : "Invented chat · Mock analysis stays on this device."}
+            </p>
             {dirty && <p>Importing replaces your unsaved draft.</p>}
             <button
               className="primary"

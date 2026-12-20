@@ -25,6 +25,7 @@ import WhatsAppImport from "./whatsapp";
 import Gmail from "./gmail";
 import Editor from "./editor";
 const key = "revision-brief.history.v1";
+const modeKey = "revision-brief.mode";
 const blank: Draft = { asset: "", feedback: "", live: false, done: [] };
 function sample(i: number): Draft {
   const { name, feedback, brief } = samples[i];
@@ -45,6 +46,8 @@ export default function Page() {
     [notice, message] = useState("");
   useEffect(() => {
     try {
+      if (localStorage.getItem(modeKey) === "gemini")
+        set({ ...blank, live: true });
       const data = JSON.parse(localStorage.getItem(key) || "[]");
       if (!Array.isArray(data)) throw Error();
       for (const item of data)
@@ -73,13 +76,14 @@ export default function Page() {
   }
   function switchMode() {
     modeDialog.current?.close();
-    loadDraft({
-      ...blank,
-      asset: draft.asset,
-      feedback: draft.feedback,
-      imported: draft.imported,
-      live: !draft.live,
-    });
+    const live = !draft.live;
+    authorize("");
+    loadDraft(live ? { ...blank, live: true } : sample(0));
+    try {
+      localStorage.setItem(modeKey, live ? "gemini" : "mock");
+    } catch {
+      message("Couldn’t remember this workspace on this device.");
+    }
   }
   function loadDraft(next: Draft) {
     set(next);
@@ -123,6 +127,7 @@ export default function Page() {
       change(true);
     }
   }
+  const workspace = saved.filter((item) => Boolean(item.live) === draft.live);
   return (
     <div
       className={[
@@ -147,95 +152,102 @@ export default function Page() {
           Revision Brief
         </strong>
         <fieldset disabled={busy}>
-          <button className="primary new" onClick={() => open(blank)}>
+          <button
+            className="primary new"
+            onClick={() => open({ ...blank, live: draft.live })}
+          >
             <Plus />
             New brief
           </button>
-          <h3>Examples</h3>
-          {samples.map((s, i) => {
-            const Icon = [Clapperboard, Film, Sun][i] ?? Layers;
-            return (
-              <button
-                key={s.name}
-                className={
-                  !draft.live && !draft.id && draft.feedback === s.feedback
-                    ? "active"
-                    : ""
-                }
-                onClick={() => open(sample(i))}
-              >
-                <Icon />
-                {s.name}
-              </button>
-            );
-          })}
+          {!draft.live && (
+            <>
+              {" "}
+              <h3>Examples</h3>
+              {samples.map((s, i) => {
+                const Icon = [Clapperboard, Film, Sun][i] ?? Layers;
+                return (
+                  <button
+                    key={s.name}
+                    className={
+                      !draft.live && !draft.id && draft.feedback === s.feedback
+                        ? "active"
+                        : ""
+                    }
+                    onClick={() => open(sample(i))}
+                  >
+                    <Icon />
+                    {s.name}
+                  </button>
+                );
+              })}
+            </>
+          )}
           <h3>
             <History />
             Saved briefs
           </h3>
-          {!saved.length && <p>Save a brief to revisit it here.</p>}
-          {saved.length > 0 &&
-            [true, false].map((unread) => {
-              const items = saved.filter((x) => !!x.unread === unread);
-              const label = unread ? "Unread" : "Read";
-              const Icon = unread ? Mail : MailOpen;
-              return (
-                <div
-                  key={label}
-                  className="briefGroup"
-                  role="group"
-                  aria-label={label}
-                >
-                  <h4>
-                    <Icon />
-                    {label}
-                    <span>{items.length}</span>
-                  </h4>
-                  {!items.length && (
-                    <p>{unread ? "All caught up" : "No read briefs yet"}</p>
-                  )}
-                  {items.map((x) => (
-                    <div className="row savedRow" key={x.id}>
-                      <button
-                        className={draft.id === x.id ? "active" : ""}
-                        onClick={() => attend(x)}
-                      >
-                        {unread && <i className="unreadDot" />}
-                        {x.mail ? (
-                          <span className="clientName" title={x.mail.address}>
-                            {x.mail.name}
-                            <small>
-                              {x.sent ? "Sent · " : ""}
-                              {x.asset || "No subject"}
-                            </small>
-                          </span>
-                        ) : (
-                          <span>
-                            {x.asset.trim() ||
-                              x.imported?.client ||
-                              "Untitled brief"}
-                          </span>
-                        )}
-                      </button>
-                      <button
-                        className="markBrief"
-                        title={unread ? "Mark as read" : "Mark as unread"}
-                        aria-label={`Mark ${x.mail?.name || x.asset || "brief"} as ${unread ? "read" : "unread"}`}
-                        onClick={() => mark(x, !unread)}
-                      >
-                        {unread ? <MailOpen /> : <Mail />}
-                      </button>
-                      <button
-                        aria-label={"Delete " + x.asset}
-                        onClick={() => remove(x.id!)}
-                      >
-                        <Trash2 />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              );
-            })}
+          {!workspace.length && <p>Save a brief to revisit it here.</p>}
+          {[true, false].map((unread) => {
+            const items = workspace.filter((x) => !!x.unread === unread);
+            const label = unread ? "Unread" : "Read";
+            const Icon = unread ? Mail : MailOpen;
+            return (
+              <div
+                key={label}
+                className="briefGroup"
+                role="group"
+                aria-label={label}
+              >
+                <h4>
+                  <Icon />
+                  {label}
+                  <span>{items.length}</span>
+                </h4>
+                {!items.length && (
+                  <p>{unread ? "All caught up" : "No read briefs yet"}</p>
+                )}
+                {items.map((x) => (
+                  <div className="row savedRow" key={x.id}>
+                    <button
+                      className={draft.id === x.id ? "active" : ""}
+                      onClick={() => attend(x)}
+                    >
+                      {unread && <i className="unreadDot" />}
+                      {x.mail ? (
+                        <span className="clientName" title={x.mail.address}>
+                          {x.mail.name}
+                          <small>
+                            {x.sent ? "Sent · " : ""}
+                            {x.asset || "No subject"}
+                          </small>
+                        </span>
+                      ) : (
+                        <span>
+                          {x.asset.trim() ||
+                            x.imported?.client ||
+                            "Untitled brief"}
+                        </span>
+                      )}
+                    </button>
+                    <button
+                      className="markBrief"
+                      title={unread ? "Mark as read" : "Mark as unread"}
+                      aria-label={`Mark ${x.mail?.name || x.asset || "brief"} as ${unread ? "read" : "unread"}`}
+                      onClick={() => mark(x, !unread)}
+                    >
+                      {unread ? <MailOpen /> : <Mail />}
+                    </button>
+                    <button
+                      aria-label={"Delete " + x.asset}
+                      onClick={() => remove(x.id!)}
+                    >
+                      <Trash2 />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            );
+          })}
         </fieldset>
         <p className="foot">
           <Monitor />
@@ -288,8 +300,8 @@ export default function Page() {
             Switch to {draft.live ? "Mock mode" : "Gemini"}?
           </h2>
           <p id="modeDetails">
-            Your feedback and asset label will stay. Switching clears unsaved
-            checklist changes and the draft reply.
+            Switching discards this unsaved draft. Saved briefs stay in their
+            own workspace.
             {!draft.live &&
               " Gemini receives your feedback only when you generate a brief."}
           </p>
@@ -345,66 +357,57 @@ export default function Page() {
             </button>
           </div>
           {notice && <p role="alert">{notice}</p>}
-          <Gmail
-            busy={busy}
-            authorize={authorize}
-            knownThread={(thread) =>
-              latest.current.some(
-                (x) =>
-                  x.mail?.thread === thread &&
-                  !!x.brief &&
-                  x.brief.verdict !== "none",
-              )
-            }
-            exists={(id) => latest.current.some((x) => x.mail?.id === id)}
-            complete={(item, display) => {
-              if (latest.current.some((x) => x.mail?.id === item.mail?.id))
+          {draft.live && (
+            <Gmail
+              busy={busy}
+              authorize={authorize}
+              knownThread={(thread) =>
+                latest.current.some(
+                  (x) =>
+                    x.mail?.thread === thread &&
+                    !!x.brief &&
+                    x.brief.verdict !== "none",
+                )
+              }
+              exists={(id) => latest.current.some((x) => x.mail?.id === id)}
+              complete={(item, display) => {
+                if (latest.current.some((x) => x.mail?.id === item.mail?.id))
+                  return true;
+                item = { ...item, unread: true };
+                if (!persist([item, ...latest.current])) return false;
+                if (display && !busy && !dirty && !draft.id && !draft.feedback)
+                  open(item);
                 return true;
-              item = { ...item, unread: true };
-              if (!persist([item, ...latest.current])) return false;
-              if (
-                display &&
-                !busy &&
-                !dirty &&
-                !draft.id &&
-                (!draft.feedback || !draft.live)
-              )
-                open(item);
-              return true;
-            }}
-            safe={
-              !busy &&
-              !dirty &&
-              !draft.id &&
-              (!draft.feedback ||
-                (!draft.live &&
-                  samples.some((s) => s.feedback === draft.feedback)))
-            }
-            importText={(
-              feedback,
-              asset,
-              mail: Origin | undefined,
-              imported,
-            ) => {
-              if (
-                busy ||
-                (dirty &&
-                  !confirm("Replace unsaved changes with Gmail feedback?"))
-              )
-                return false;
-              set({ ...blank, feedback, asset, mail, imported, live: true });
-              restart((n) => n + 1);
-              change(true);
-              return true;
-            }}
-          />
+              }}
+              safe={!busy && !dirty && !draft.id && !draft.feedback}
+              importText={(
+                feedback,
+                asset,
+                mail: Origin | undefined,
+                imported,
+              ) => {
+                if (
+                  busy ||
+                  (dirty &&
+                    !confirm("Replace unsaved changes with Gmail feedback?"))
+                )
+                  return false;
+                set({ ...blank, feedback, asset, mail, imported, live: true });
+                restart((n) => n + 1);
+                change(true);
+                return true;
+              }}
+            />
+          )}
           <WhatsAppImport
+            key={String(draft.live)}
+            live={draft.live}
             busy={busy}
             dirty={dirty}
             onImport={(feedback, client, time) => {
               loadDraft({
                 ...blank,
-                live: true,
+                live: draft.live,
                 feedback,
                 imported: { source: "WhatsApp export", client, time },
               });
