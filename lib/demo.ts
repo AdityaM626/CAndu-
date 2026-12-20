@@ -77,6 +77,9 @@ export const samples: { name: string; feedback: string; brief: Brief }[] = [
   },
 ];
 export type Draft = {
+  unread?: boolean;
+  mail?: import("./gmail").Origin;
+  sent?: boolean;
   id?: string;
   asset: string;
   feedback: string;

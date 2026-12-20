@@ -14,13 +14,19 @@ import {
   TriangleAlert,
   FileText,
 } from "lucide-react";
+
+import { sendReply } from "../lib/gmail";
 import { samples, limit, replyFor, type Draft } from "../lib/demo";
 export default function Editor({
+  sendToken,
+  sent,
   draft,
   update,
   busy,
   wait,
 }: {
+  sendToken: string;
+  sent: (item: Draft) => void;
   busy: boolean;
   wait: (b: boolean) => void;
   draft: Draft;
@@ -32,6 +38,37 @@ export default function Editor({
     [checked, approve] = useState(false),
     [copy, status] = useState(""),
     [quote, highlight] = useState("");
+  const sending = useRef(false);
+  const [delivery, notify] = useState("");
+  async function deliver() {
+    if (
+      !draft.mail ||
+      draft.sent ||
+      !sendToken ||
+      !reply?.trim() ||
+      !valid ||
+      sending.current ||
+      busy
+    )
+      return;
+    sending.current = true;
+    wait(true);
+    notify("Sending…");
+    try {
+      await sendReply(sendToken, draft.mail, reply);
+      sent(draft);
+      notify("");
+    } catch (e) {
+      notify(
+        e instanceof Error && !(e instanceof TypeError)
+          ? e.message
+          : "Delivery uncertain. Check Gmail Sent before retrying.",
+      );
+      sending.current = false;
+    } finally {
+      wait(false);
+    }
+  }
   const source = useRef<HTMLTextAreaElement>(null);
   function edit(patch: Partial<Draft>) {
     update({ ...draft, ...patch });
@@ -164,7 +201,17 @@ export default function Editor({
             <button
               disabled={busy}
               className="link"
-              onClick={() => input(samples[0].feedback)}
+              onClick={() =>
+                edit({
+                  feedback: samples[0].feedback,
+                  mail: undefined,
+                  id: undefined,
+                  sent: undefined,
+                  brief: undefined,
+                  reply: undefined,
+                  done: [],
+                })
+              }
             >
               <FileText />
               Load example
@@ -256,6 +303,11 @@ export default function Editor({
             </>
           ) : (
             <>
+              {draft.mail && (
+                <p className="recipient">
+                  To <b>{draft.mail.address}</b> · {draft.mail.subject}
+                </p>
+              )}
               <textarea
                 aria-label="Client reply draft"
                 disabled={busy}
@@ -265,7 +317,7 @@ export default function Editor({
               {reply !== template && (
                 <p>
                   Draft differs from the current brief. Check both before
-                  copying.
+                  copying or sending.
                 </p>
               )}
               <div className="row">
@@ -290,6 +342,35 @@ export default function Editor({
                   {copy === "Reply copied!" ? copy : "Copy reply"}
                 </button>
               </div>
+              {draft.mail &&
+                (draft.sent ? (
+                  <p role="status">Reply sent to {draft.mail.address}</p>
+                ) : (
+                  <>
+                    <button
+                      className="primary"
+                      disabled={
+                        busy ||
+                        !valid ||
+                        !reply.trim() ||
+                        !sendToken ||
+                        !draft.mail.reference
+                      }
+                      onClick={deliver}
+                    >
+                      <Mail />
+                      Verify &amp; send reply
+                    </button>
+                    <p role="status">
+                      {delivery ||
+                        (!draft.mail.reference
+                          ? "Message ID missing. Copy the reply instead."
+                          : !sendToken
+                            ? "Connect Gmail with send access to reply."
+                            : "This confirms you reviewed the brief and reply and immediately sends this email.")}
+                    </p>
+                  </>
+                ))}
             </>
           )}
         </section>

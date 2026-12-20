@@ -50,7 +50,13 @@ export async function generate(feedback: string, request = fetch) {
           ],
           generationConfig: {
             responseMimeType: "application/json",
-            responseJsonSchema: z.toJSONSchema(schema),
+            // Enforce size limits after generation to keep Gemini's grammar small.
+            responseJsonSchema: z.toJSONSchema(schema, {
+              override({ jsonSchema }) {
+                delete jsonSchema.maxLength;
+                delete jsonSchema.maxItems;
+              },
+            }),
             maxOutputTokens: 8192,
           },
         }),

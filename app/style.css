@@ -552,3 +552,127 @@ footer {
     gap: 3px;
   }
 }
+.gmail {
+  width: min(92vw, 540px);
+  max-height: 82dvh;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 22px;
+  background: var(--surface);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.gmail::backdrop {
+  background: #12112c80;
+}
+.gmail .conversation,
+.gmail .email {
+  width: 100%;
+  white-space: pre-wrap;
+  text-align: left;
+  justify-content: flex-start;
+  align-items: flex-start;
+  border-bottom: 1px solid var(--line);
+  padding: 14px 6px;
+}
+.gmail .email span {
+  color: var(--ink);
+  min-width: 0;
+}
+.gmail .row {
+  margin-bottom: 10px;
+}
+.gmail input {
+  min-width: 0;
+}
+.inbox {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 10px 16px;
+  margin-bottom: 18px;
+}
+.inboxBar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.inboxBar span {
+  flex: 1;
+  min-width: 155px;
+}
+.inbox p {
+  margin: 4px 0 6px;
+}
+.inbox .conversation {
+  display: block;
+  white-space: normal;
+  text-align: left;
+  overflow-wrap: anywhere;
+  width: 100%;
+  border-top: 1px solid var(--line);
+  font-weight: 400;
+}
+.inbox .conversation b {
+  color: var(--violet);
+}
+.autoChoice {
+  margin: 16px 0;
+}
+.clientName {
+  text-align: left;
+  font-weight: 650;
+}
+.clientName small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  margin-top: 2px;
+}
+.recipient {
+  overflow-wrap: anywhere;
+}
+.briefGroup h4 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 18px 10px 6px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.briefGroup:first-of-type h4 {
+  color: var(--violet);
+}
+.briefGroup h4 span {
+  margin-left: auto;
+  padding: 1px 8px;
+  border-radius: 14px;
+  background: var(--tint);
+  font-size: 12px;
+}
+.briefGroup .savedRow {
+  gap: 1px;
+}
+.savedRow button:first-child {
+  flex: 1;
+  gap: 6px;
+  padding: 10px 6px;
+}
+.savedRow button.markBrief {
+  width: auto;
+  padding: 6px;
+}
+.savedRow .unreadDot {
+  background: var(--violet);
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex: none;
+  padding: 0;
+}
+.savedRow button:not(:first-child) svg {
+  width: 15px;
+  height: 15px;
+}

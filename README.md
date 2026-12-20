@@ -1,6 +1,6 @@
 # Revision Brief
 
-Independent portfolio prototype for agency account managers. No affiliation or integration with Nudgee. Unsaved changes disappear on reload. Save brief stores the original feedback, checklist, progress and reply in localStorage on this browser. Anyone with access to this browser profile can read them. Use the trash icon beside a saved brief to delete it. The current editor stays open until you switch briefs or reload. It has no database, accounts, publishing or messaging.
+Independent portfolio prototype for agency account managers. No affiliation or integration with Nudgee. Unsaved changes disappear on reload. Save brief stores the original feedback, checklist, progress and reply in localStorage on this browser. Anyone with access to this browser profile can read them. Use the trash icon beside a saved brief to delete it. The current editor stays open until you switch briefs or reload. Gmail replies require explicit verification and sending.
 
 ## Run locally
 
@@ -54,3 +54,15 @@ With a configured .env.local, `npm run eval:live` independently sends the eight 
 ## Founder conversation
 
 Explain how a manager can catch both a missed ask and an invented instruction by comparing the draft with the original. A matching quote proves the words occurred, even if the model reversed a negation or misunderstood the context. Prompt instructions reduce risk but cannot guarantee accuracy. The manager checks meaning and completeness before copying. To evaluate value in a pilot, compare time to a reviewed brief, missed requests and unsupported additions against manual preparation.
+
+## Optional Gmail import
+
+1. Enable the [Gmail API](https://console.cloud.google.com/apis/library/gmail.googleapis.com) in your Google Cloud project. Configure Google Auth Platform branding and audience, add your test users, and request https://www.googleapis.com/auth/gmail.readonly and https://www.googleapis.com/auth/gmail.send under Data Access.
+2. Create a [Web application OAuth client](https://console.cloud.google.com/auth/clients) with authorized JavaScript origins `http://127.0.0.1:3000` and `https://candu-revision-brief.vercel.app`. Use the public client ID only.
+3. Set NEXT_PUBLIC_GOOGLE_CLIENT_ID in .env.local and Vercel Production. Restart dev or rebuild the deployment.
+4. Choose Import from Gmail, then connect. Automatic reading checks up to 20 recent inbox threads from the last 14 days every minute during the browser session. English and Hinglish keywords suggest likely requests and may miss or misclassify mail. Matching message bodies of up to 5,000 characters go to Gemini automatically. Briefs with tasks or questions are saved locally under the sender name and subject. The first result opens in an untouched editor. Verify & send reply immediately sends the displayed text to the original From address in the Gmail thread. The review checkboxes alone never send mail. Pause scanning or use Manual search to select specific messages. Import replaces the editor. Remove irrelevant quotes and signatures before generating. Keep the feedback under 5,001 characters.
+
+The browser keeps the access token in memory and clears it on Disconnect or page reload. Ending the session does not revoke the Google grant. The Gmail permission allows reading the whole mailbox. Only use email content you can share with Gemini. Review [restricted scope requirements](https://developers.google.com/workspace/gmail/api/auth/scopes) before public rollout.
+
+For the simulated browser test, start dev with NEXT_PUBLIC_GOOGLE_CLIENT_ID=test.apps.googleusercontent.com and run
+`GMAIL_TEST_URL=http://127.0.0.1:3000 npx playwright test e2e/gmail.spec.ts`.

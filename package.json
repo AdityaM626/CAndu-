@@ -8,7 +8,8 @@
     "test": "node --import tsx --test tests/*.test.ts",
     "typecheck": "tsc --noEmit",
     "eval:live": "tsx --env-file=.env.local tests/live.ts",
-    "e2e": "playwright test e2e"
+    "e2e": "playwright test e2e",
+    "start:lan": "GEMINI_API_KEY= next start -H \"$(ipconfig getifaddr en0 || echo 127.0.0.1)\""
   },
   "dependencies": {
     "lucide-react": "^1.94.0",

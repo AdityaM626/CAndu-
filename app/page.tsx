@@ -1,10 +1,11 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useRef, useEffect, useState } from "react";
 import {
   Layers,
   Plus,
   PanelLeft,
-  FileText,
+  Mail,
+  MailOpen,
   History,
   Trash2,
   Monitor,
@@ -18,7 +19,9 @@ import {
   Sun,
   Moon,
 } from "lucide-react";
+import { type Origin } from "../lib/gmail";
 import { samples, type Draft } from "../lib/demo";
+import Gmail from "./gmail";
 import Editor from "./editor";
 const key = "revision-brief.history.v1";
 const blank: Draft = { asset: "", feedback: "", live: false, done: [] };
@@ -27,6 +30,8 @@ function sample(i: number): Draft {
   return { ...blank, asset: name, feedback, brief };
 }
 export default function Page() {
+  const [sendToken, authorize] = useState("");
+  const latest = useRef<Draft[]>([]);
   const [busy, wait] = useState(false),
     [draft, set] = useState(() => sample(0)),
     [saved, history] = useState<Draft[]>([]),
@@ -40,6 +45,9 @@ export default function Page() {
     try {
       const data = JSON.parse(localStorage.getItem(key) || "[]");
       if (!Array.isArray(data)) throw Error();
+      for (const item of data)
+        item.unread ??= !item.sent && !item.done?.some(Boolean);
+      latest.current = data;
       history(data);
     } catch {
       message("Local history unavailable.");
@@ -48,6 +56,7 @@ export default function Page() {
   function persist(list: Draft[]) {
     try {
       localStorage.setItem(key, JSON.stringify(list));
+      latest.current = list;
       history(list);
       message("");
       return true;
@@ -63,8 +72,30 @@ export default function Page() {
     restart(epoch + 1);
     menu(false);
   }
+  function mark(item: Draft, unread: boolean) {
+    const next = { ...item, unread };
+    if (!persist(latest.current.map((x) => (x.id === item.id ? next : x))))
+      return;
+    if (draft.id === item.id) set((current) => ({ ...current, unread }));
+    return next;
+  }
+  function attend(item: Draft) {
+    if (item.id !== draft.id && dirty && !confirm("Discard unsaved changes?"))
+      return;
+    const next = item.unread ? (mark(item, false) ?? item) : item;
+    if (item.id !== draft.id) {
+      set(next);
+      change(false);
+      restart((n) => n + 1);
+    }
+    menu(false);
+  }
   function save() {
-    const item = { ...draft, id: draft.id || crypto.randomUUID() };
+    const item = {
+      ...draft,
+      unread: false,
+      id: draft.id || crypto.randomUUID(),
+    };
     if (persist([item, ...saved.filter((x) => x.id !== item.id)])) {
       set(item);
       change(false);
@@ -128,23 +159,64 @@ export default function Page() {
             Saved briefs
           </h3>
           {!saved.length && <p>Save a brief to revisit it here.</p>}
-          {saved.map((x) => (
-            <div className="row" key={x.id}>
-              <button
-                className={draft.id === x.id ? "active" : ""}
-                onClick={() => open(x)}
-              >
-                <FileText />
-                <span>{x.asset.trim() || "Untitled brief"}</span>
-              </button>
-              <button
-                aria-label={"Delete " + x.asset}
-                onClick={() => remove(x.id!)}
-              >
-                <Trash2 />
-              </button>
-            </div>
-          ))}
+          {saved.length > 0 &&
+            [true, false].map((unread) => {
+              const items = saved.filter((x) => !!x.unread === unread);
+              const label = unread ? "Unread" : "Read";
+              const Icon = unread ? Mail : MailOpen;
+              return (
+                <div
+                  key={label}
+                  className="briefGroup"
+                  role="group"
+                  aria-label={label}
+                >
+                  <h4>
+                    <Icon />
+                    {label}
+                    <span>{items.length}</span>
+                  </h4>
+                  {!items.length && (
+                    <p>{unread ? "All caught up" : "No read briefs yet"}</p>
+                  )}
+                  {items.map((x) => (
+                    <div className="row savedRow" key={x.id}>
+                      <button
+                        className={draft.id === x.id ? "active" : ""}
+                        onClick={() => attend(x)}
+                      >
+                        {unread && <i className="unreadDot" />}
+                        {x.mail ? (
+                          <span className="clientName" title={x.mail.address}>
+                            {x.mail.name}
+                            <small>
+                              {x.sent ? "Sent · " : ""}
+                              {x.asset || "No subject"}
+                            </small>
+                          </span>
+                        ) : (
+                          <span>{x.asset.trim() || "Untitled brief"}</span>
+                        )}
+                      </button>
+                      <button
+                        className="markBrief"
+                        title={unread ? "Mark as read" : "Mark as unread"}
+                        aria-label={`Mark ${x.mail?.name || x.asset || "brief"} as ${unread ? "read" : "unread"}`}
+                        onClick={() => mark(x, !unread)}
+                      >
+                        {unread ? <MailOpen /> : <Mail />}
+                      </button>
+                      <button
+                        aria-label={"Delete " + x.asset}
+                        onClick={() => remove(x.id!)}
+                      >
+                        <Trash2 />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              );
+            })}
         </fieldset>
         <p className="foot">
           <Monitor />
@@ -231,9 +303,65 @@ export default function Page() {
             </button>
           </div>
           {notice && <p role="alert">{notice}</p>}
+          <Gmail
+            busy={busy}
+            authorize={authorize}
+            exists={(id) => latest.current.some((x) => x.mail?.id === id)}
+            complete={(item, display) => {
+              if (latest.current.some((x) => x.mail?.id === item.mail?.id))
+                return true;
+              item = { ...item, unread: true };
+              if (!persist([item, ...latest.current])) return false;
+              if (
+                display &&
+                !busy &&
+                !dirty &&
+                !draft.id &&
+                (!draft.feedback || !draft.live)
+              )
+                open(item);
+              return true;
+            }}
+            safe={
+              !busy &&
+              !dirty &&
+              !draft.id &&
+              (!draft.feedback ||
+                (!draft.live &&
+                  samples.some((s) => s.feedback === draft.feedback)))
+            }
+            importText={(feedback, asset, mail?: Origin) => {
+              if (
+                busy ||
+                (dirty &&
+                  !confirm("Replace unsaved changes with Gmail feedback?"))
+              )
+                return false;
+              set({ ...blank, feedback, asset, mail, live: true });
+              restart((n) => n + 1);
+              change(true);
+              return true;
+            }}
+          />
           <Editor
             busy={busy}
             wait={wait}
+            sendToken={sendToken}
+            sent={(item) => {
+              const savedItem = {
+                ...item,
+                id: item.id || crypto.randomUUID(),
+                sent: true,
+                unread: false,
+              };
+              set(savedItem);
+              change(
+                !persist([
+                  savedItem,
+                  ...latest.current.filter((x) => x.id !== savedItem.id),
+                ]),
+              );
+            }}
             key={epoch}
             draft={draft}
             update={(next) => {
@@ -242,7 +370,8 @@ export default function Page() {
             }}
           />
           <footer>
-            Independent portfolio prototype · Nothing is sent to clients
+            Independent portfolio prototype · Email is sent only with Verify
+            &amp; send
           </footer>
         </main>
       </div>
