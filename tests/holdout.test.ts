@@ -15,7 +15,7 @@ test("external synthetic cases replace built-ins and suppress all case logging",
   writeFileSync(
     mock,
     `global.fetch = async () => Response.json({candidates:[{finishReason:"STOP",content:{parts:[{text:JSON.stringify({
-    verdict:"none", approvals:[], edit_tasks:[], schedule_notes:[], clarifying_questions:[]
+    approvals:[], edit_tasks:[], schedule_notes:[], clarifying_questions:[]
   })}]}}]});`,
   );
   const run = () =>

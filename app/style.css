@@ -705,3 +705,25 @@ section p.informal {
 article b {
   overflow-wrap: anywhere;
 }
+
+.modeDialog {
+  width: min(420px, 92vw);
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 24px;
+}
+.modeDialog::backdrop {
+  background: rgb(20 18 45 / 45%);
+}
+.modeDialog p {
+  color: var(--muted);
+  margin: 12px 0 22px;
+}
+.modeDialog div {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}

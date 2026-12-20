@@ -2,7 +2,7 @@ import { feedbackMessage } from "../lib/gmail";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { generate } from "../lib/gemini";
-import { summary, consistent } from "../lib/verdict";
+import { summary, consistent, deriveVerdict } from "../lib/verdict";
 import { retrySeconds } from "../lib/rate-limit";
 import { samples, replyFor, demo, example } from "../lib/demo";
 import { POST } from "../app/api/brief/route";
@@ -13,7 +13,15 @@ const reply = (value: unknown) =>
     candidates: [
       {
         finishReason: "STOP",
-        content: { parts: [{ text: JSON.stringify(value) }] },
+        content: {
+          parts: [
+            {
+              text: JSON.stringify(value, (key, val) =>
+                key === "verdict" ? undefined : val,
+              ),
+            },
+          ],
+        },
       },
     ],
   });
@@ -41,6 +49,10 @@ cases.slice(0, fixtures.length).forEach((c, i) =>
         payload.generationConfig.responseMimeType,
         "application/json",
       );
+      assert(
+        !("verdict" in payload.generationConfig.responseJsonSchema.properties),
+      );
+      assert.doesNotMatch(payload.systemInstruction.parts[0].text, /verdict/i);
       return reply(
         i === 2
           ? demo
@@ -156,24 +168,55 @@ test("Hinglish approval excludes the open logo, caption and schedule", async () 
     assert.match(line, /No approval confirmed/);
   }
 });
-test("approved with an edit is rejected after exact quote validation", async () => {
-  const { brief } = samples.find((s) => s.feedback === "👍")!;
-  await assert.rejects(
-    generate("👍 Remove logo", async () =>
-      reply({
-        ...brief,
-        edit_tasks: [
-          {
-            component: "creative",
-            task: "Remove logo",
-            source_quote: "Remove logo",
-          },
-        ],
-      }),
-    ),
-    /contradicts/,
+test("Festival keeps every supported item when a second informal approval is removed", async () => {
+  const c = cases.find((c) => c.name === "Festival")!;
+  const { brief } = samples.find((s) => s.feedback === c.feedback)!;
+  const result = await generate(c.feedback, async () =>
+    reply({
+      ...brief,
+      approvals: [
+        ...brief.approvals,
+        {
+          component: "whole_post",
+          informal: true,
+          source_quote: "Looks good 👍",
+        },
+      ],
+    }),
   );
+  assert.deepEqual(result, brief);
+  assess(c, result);
 });
+
+test("derive all verdicts from the lists", () => {
+  const approved = samples.find((s) => s.feedback === "👍")!.brief.approvals;
+  for (const approvals of [[], approved])
+    for (const edit_tasks of [[], demo.edit_tasks])
+      for (const clarifying_questions of [[], demo.clarifying_questions])
+        for (const schedule_notes of [
+          [],
+          [{ note: "Later", source_quote: "Later" }],
+        ]) {
+          const lists = {
+            approvals,
+            edit_tasks,
+            clarifying_questions,
+            schedule_notes,
+          };
+          const verdict = deriveVerdict(lists);
+          if (
+            !approvals.length &&
+            !edit_tasks.length &&
+            !clarifying_questions.length &&
+            schedule_notes.length
+          )
+            assert.equal(verdict, "unclear");
+          else assert(consistent({ ...lists, verdict }));
+          if (!approvals.length && edit_tasks.length)
+            assert.equal(verdict, "changes_requested");
+        }
+});
+
 test("approval and schedule quotes must both be exact", async () => {
   const { brief, feedback } = samples.find((s) => s.name === "Festival post")!;
   for (const key of ["approvals", "schedule_notes"] as const) {
@@ -227,32 +270,53 @@ test("the endpoint responds with Retry-After once a client's window is full", as
 
 test("soft approval cannot override an edit or a condition", async () => {
   const { brief } = samples.find((s) => s.feedback === "Looks good")!;
-  await assert.rejects(
-    generate("Looks good, but remove the last frame.", async () =>
-      reply({
-        ...brief,
-        verdict: "approved_with_changes",
-        edit_tasks: [
-          {
-            component: "creative",
-            task: "Remove the last frame",
-            source_quote: "remove the last frame",
-          },
-        ],
-      }),
-    ),
-    /stand alone/,
-  );
-  const hedged = "Looks good but let me check";
-  await assert.rejects(
-    generate(hedged, async () =>
-      reply({
-        ...brief,
-        approvals: [{ ...brief.approvals[0], source_quote: hedged }],
-      }),
-    ),
-    /stand alone/,
-  );
+  for (const text of [
+    "Looks good but let me check",
+    "Maybe yes",
+    "Looks good today",
+  ]) {
+    const source_quote = text.endsWith("today") ? "Looks good" : text;
+    const fixed = await generate(text, async () =>
+      reply({ ...brief, approvals: [{ ...brief.approvals[0], source_quote }] }),
+    );
+    assert.equal(fixed.verdict, "unclear");
+    assert.deepEqual(fixed.approvals, []);
+    assert.deepEqual(fixed.clarifying_questions, [
+      {
+        component: "whole_post",
+        conflict: false,
+        question: "Could you confirm what you approve?",
+        source_quote: text,
+      },
+    ]);
+  }
+  const source_quote = "Looks good";
+  for (const extra of [
+    { edit_tasks: [{ component: "creative", task: "Crop", source_quote }] },
+    {
+      clarifying_questions: [
+        {
+          component: "creative",
+          question: "Which?",
+          conflict: false,
+          source_quote,
+        },
+      ],
+    },
+    { schedule_notes: [{ note: "Later", source_quote }] },
+  ]) {
+    const fixed = await generate(source_quote, async () =>
+      reply({ ...brief, ...extra }),
+    );
+    assert.deepEqual(fixed.approvals, []);
+    assert(consistent(fixed));
+    assert.equal(
+      fixed.verdict,
+      extra.edit_tasks ? "changes_requested" : "unclear",
+    );
+    for (const [key, items] of Object.entries(extra))
+      assert.deepEqual(fixed[key as keyof typeof fixed], items);
+  }
   await assert.rejects(
     generate("Looks good", async () =>
       reply({
@@ -260,7 +324,7 @@ test("soft approval cannot override an edit or a condition", async () => {
         approvals: [{ ...brief.approvals[0], informal: false }],
       }),
     ),
-    /soft positive/,
+    /casual response/,
   );
 });
 

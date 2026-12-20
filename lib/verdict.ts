@@ -23,6 +23,18 @@ export const titles: Record<Verdict, string> = {
   none: "Unrelated message",
 };
 
+// With both edits and questions, prefer the actionable changes.
+export function deriveVerdict(b: Omit<Brief, "verdict">): Verdict {
+  if (b.approvals.length)
+    return b.edit_tasks.length || b.clarifying_questions.length
+      ? "approved_with_changes"
+      : "approved";
+  if (b.edit_tasks.length) return "changes_requested";
+  if (b.clarifying_questions.length || b.schedule_notes.length)
+    return "unclear";
+  return "none";
+}
+
 export function consistent(b: Brief) {
   const approvals = b.approvals.length;
   const tasks = b.edit_tasks.length;

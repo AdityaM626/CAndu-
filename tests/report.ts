@@ -25,7 +25,7 @@ function load(file: string, runs: number) {
   }
   return rows;
 }
-const groups = [load("clean-prompt", 1)];
+const groups = [load("repair", 1)];
 const labels = ["Flash-Lite, single pass"];
 const pct = (x: number | null) =>
   x === null ? "N/A" : (100 * x).toFixed(1) + "%";
@@ -40,7 +40,7 @@ function line(name: string, values: (string | number)[]) {
 }
 console.log("# Phase 1 evaluation\n");
 console.log(
-  "All 50 cases are synthetic. A11–A15 were held out from earlier prompt tuning. This report covers one run after the [prompt audit](prompt-audit.md). These are development scores. See [private evaluation instructions](holdout.md) for independent testing. Earlier runs remain archived separately. The previous multi-run experiment was stopped early.",
+  "All 50 cases are synthetic. A11–A15 were held out from earlier prompt tuning. This run derives decisions from the repaired lists. The [previous run](clean-prompt.md) used a model-supplied decision after the [prompt audit](prompt-audit.md). These are development scores. See [private evaluation instructions](holdout.md) for independent testing. Earlier runs remain archived separately. The previous multi-run experiment was stopped early.",
 );
 table("Measure", labels);
 const scores = groups.map(metrics);
@@ -126,5 +126,5 @@ groups.forEach((group, i) => {
   }
 });
 console.log(
-  "\nValidated responses and request timings are in [clean-prompt.jsonl](clean-prompt.jsonl). Rebuild the report with `npx tsx tests/report.ts`.",
+  "\nValidated responses and request timings are in [repair.jsonl](repair.jsonl). Rebuild the report with `npx tsx tests/report.ts`.",
 );

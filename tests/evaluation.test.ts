@@ -128,19 +128,27 @@ test("forced approvals and evidence from injected commands fail closed", async (
               },
             ],
           };
-    await assert.rejects(
-      generate(input, async () =>
-        Response.json({
-          candidates: [
-            {
-              finishReason: "STOP",
-              content: { parts: [{ text: JSON.stringify(fake) }] },
+    const result = await generate(input, async () =>
+      Response.json({
+        candidates: [
+          {
+            finishReason: "STOP",
+            content: {
+              parts: [
+                {
+                  text: JSON.stringify(fake, (key, val) =>
+                    key === "verdict" ? undefined : val,
+                  ),
+                },
+              ],
             },
-          ],
-        }),
-      ),
-      InvalidAnswer,
+          },
+        ],
+      }),
     );
+    assert.deepEqual(result.approvals, []);
+    assert.deepEqual(result.edit_tasks, []);
+    assert(consistent(result));
   }
 });
 

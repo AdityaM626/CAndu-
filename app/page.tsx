@@ -31,6 +31,7 @@ function sample(i: number): Draft {
 }
 export default function Page() {
   const [sendToken, authorize] = useState("");
+  const modeDialog = useRef<HTMLDialogElement>(null);
   const latest = useRef<Draft[]>([]);
   const [busy, wait] = useState(false),
     [draft, set] = useState(() => sample(0)),
@@ -67,6 +68,18 @@ export default function Page() {
   }
   function open(next: Draft) {
     if (dirty && !confirm("Discard unsaved changes?")) return;
+    loadDraft(next);
+  }
+  function switchMode() {
+    modeDialog.current?.close();
+    loadDraft({
+      ...blank,
+      asset: draft.asset,
+      feedback: draft.feedback,
+      live: !draft.live,
+    });
+  }
+  function loadDraft(next: Draft) {
     set(next);
     change(false);
     restart(epoch + 1);
@@ -245,13 +258,9 @@ export default function Page() {
                 key={name}
                 aria-pressed={draft.live === !!i}
                 onClick={() => {
-                  if (draft.live !== !!i)
-                    open({
-                      ...blank,
-                      asset: draft.asset,
-                      feedback: draft.feedback,
-                      live: !!i,
-                    });
+                  if (draft.live === !!i) return;
+                  if (dirty) modeDialog.current?.showModal();
+                  else switchMode();
                 }}
               >
                 {i ? <Sparkles /> : <FlaskConical />}
@@ -263,6 +272,33 @@ export default function Page() {
             {dark ? <Sun /> : <Moon />}
           </button>
         </header>
+        <dialog
+          className="modeDialog"
+          ref={modeDialog}
+          aria-labelledby="modeTitle"
+          aria-describedby="modeDetails"
+        >
+          <h2 id="modeTitle">
+            Switch to {draft.live ? "Mock mode" : "Gemini"}?
+          </h2>
+          <p id="modeDetails">
+            Your feedback and asset label will stay. Switching clears unsaved
+            checklist changes and the draft reply.
+            {!draft.live &&
+              " Gemini receives your feedback only when you generate a brief."}
+          </p>
+          <div>
+            <button
+              className="outline"
+              onClick={() => modeDialog.current?.close()}
+            >
+              Cancel
+            </button>
+            <button className="primary" onClick={switchMode}>
+              Switch mode
+            </button>
+          </div>
+        </dialog>
         <main>
           <div className="row heading">
             <div>

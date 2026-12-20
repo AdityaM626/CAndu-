@@ -155,3 +155,29 @@ test("legacy checklists remain accessible without invented approval", async ({
   await expect(page.locator(".decision")).toHaveCount(0);
   await expect(page.getByLabel(/reviewed the brief/)).toBeDisabled();
 });
+
+test("in-page mode confirmation keeps feedback and supports cancellation", async ({
+  page,
+}) => {
+  await page.goto(baseURL);
+  const feedback = page.getByPlaceholder(/Paste/);
+  const click = (name: string) =>
+    page.getByRole("button", { name, exact: true }).click();
+  await feedback.fill("Please crop the cover");
+  await click("Gemini");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  await click("Cancel");
+  await expect(dialog).toBeHidden();
+  await expect(
+    page.getByRole("button", { name: "Mock mode", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await click("Gemini");
+  await click("Switch mode");
+  await expect(feedback).toHaveValue("Please crop the cover");
+  await feedback.fill("Revised text");
+  await click("Mock mode");
+  await expect(dialog).toBeVisible();
+  await click("Switch mode");
+  await expect(feedback).toHaveValue("Revised text");
+});
