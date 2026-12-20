@@ -7,7 +7,12 @@ type Part = {
   body?: { data?: string };
   parts?: Part[];
 };
-export type Message = { id: string; labelIds?: string[]; payload: Part };
+export type Message = {
+  internalDate?: string;
+  id: string;
+  labelIds?: string[];
+  payload: Part;
+};
 
 export async function gmail<T>(token: string, path: string): Promise<T> {
   const response = await fetch(
@@ -73,7 +78,15 @@ export type Match = {
   from: string;
   text: string;
   date: number;
+  time?: string;
 };
+export function gmailTime(m: Message) {
+  const value = header(m.payload, "date");
+  if (value) return value;
+  if (!m.internalDate) return;
+  const instant = new Date(Number(m.internalDate));
+  if (Number.isFinite(instant.getTime())) return instant.toISOString();
+}
 export function feedbackMessage(
   m: Message & { internalDate?: string },
   knownThread = false,
@@ -123,7 +136,14 @@ export function feedbackMessage(
     !/\b(creatives?|caption|reel|schedule)\b/i.test(text)
   )
     return;
-  return { id: m.id, subject, from, text, date: Number(m.internalDate) || 0 };
+  return {
+    id: m.id,
+    subject,
+    from,
+    text,
+    time: gmailTime(m),
+    date: Number(m.internalDate) || 0,
+  };
 }
 
 export async function scanInbox(

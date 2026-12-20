@@ -10,13 +10,14 @@ import {
   type Match,
   body,
   gmail,
+  gmailTime,
   header,
   scope,
   type Message,
   type Thread,
 } from "../lib/gmail";
 
-import { replyFor, type Draft, type Brief } from "../lib/demo";
+import { replyFor, type Draft, type Brief, type ImportInfo } from "../lib/demo";
 const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
 type OAuth = {
   initTokenClient(config: {
@@ -27,6 +28,19 @@ type OAuth = {
     error_callback: () => void;
   }): { requestAccessToken: () => void };
 };
+
+function gmailInfo(
+  items: { from: string; time?: string; mail?: Origin }[],
+): ImportInfo {
+  const clients = new Set(
+    items.map((m) => m.mail?.name || m.from).filter(Boolean),
+  );
+  return {
+    source: "Gmail",
+    client: Array.from(clients).join(", "),
+    time: items.at(-1)?.time,
+  };
+}
 
 export default function Gmail({
   knownThread,
@@ -43,7 +57,12 @@ export default function Gmail({
   complete: (item: Draft, display: boolean) => boolean;
   safe: boolean;
   busy: boolean;
-  importText: (text: string, subject: string, mail?: Origin) => boolean;
+  importText: (
+    text: string,
+    subject: string,
+    mail: Origin | undefined,
+    imported: ImportInfo,
+  ) => boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [opened, setOpened] = useState(false);
@@ -56,6 +75,7 @@ export default function Gmail({
         mail?: Origin;
         id: string;
         from: string;
+        time?: string;
         text: string;
         subject: string;
       }[]
@@ -109,7 +129,8 @@ export default function Gmail({
     };
   }, [token, auto, retry]);
   function load(m: Match) {
-    if (!importText(m.text, m.subject.slice(0, 100), m.mail)) return;
+    if (!importText(m.text, m.subject.slice(0, 100), m.mail, gmailInfo([m])))
+      return;
     sender(m.from);
     imported.current.add(m.id);
     found((prev) => prev.filter((x) => x.id !== m.id));
@@ -122,6 +143,7 @@ export default function Gmail({
       asset: m.subject.slice(0, 100),
       feedback: m.text,
       mail: m.mail,
+      imported: gmailInfo([m]),
       live: true,
       brief,
       done: [],
@@ -270,6 +292,7 @@ export default function Gmail({
         .filter((m) => !m.labelIds?.includes("DRAFT"))
         .map((m) => ({
           mail: origin(m, id),
+          time: gmailTime(m),
           id: m.id,
           from: header(m.payload, "from"),
           subject: header(m.payload, "subject"),
@@ -523,6 +546,7 @@ export default function Gmail({
                         )
                           ? chosen.at(-1)?.mail
                           : undefined,
+                        gmailInfo(chosen),
                       )
                     )
                       return;

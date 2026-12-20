@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { type Origin } from "../lib/gmail";
 import { samples, type Draft } from "../lib/demo";
+import WhatsAppImport from "./whatsapp";
 import Gmail from "./gmail";
 import Editor from "./editor";
 const key = "revision-brief.history.v1";
@@ -76,6 +77,7 @@ export default function Page() {
       ...blank,
       asset: draft.asset,
       feedback: draft.feedback,
+      imported: draft.imported,
       live: !draft.live,
     });
   }
@@ -208,7 +210,11 @@ export default function Page() {
                             </small>
                           </span>
                         ) : (
-                          <span>{x.asset.trim() || "Untitled brief"}</span>
+                          <span>
+                            {x.asset.trim() ||
+                              x.imported?.client ||
+                              "Untitled brief"}
+                          </span>
                         )}
                       </button>
                       <button
@@ -374,17 +380,35 @@ export default function Page() {
                 (!draft.live &&
                   samples.some((s) => s.feedback === draft.feedback)))
             }
-            importText={(feedback, asset, mail?: Origin) => {
+            importText={(
+              feedback,
+              asset,
+              mail: Origin | undefined,
+              imported,
+            ) => {
               if (
                 busy ||
                 (dirty &&
                   !confirm("Replace unsaved changes with Gmail feedback?"))
               )
                 return false;
-              set({ ...blank, feedback, asset, mail, live: true });
+              set({ ...blank, feedback, asset, mail, imported, live: true });
               restart((n) => n + 1);
               change(true);
               return true;
+            }}
+          />
+          <WhatsAppImport
+            busy={busy}
+            dirty={dirty}
+            onImport={(feedback, client, time) => {
+              loadDraft({
+                ...blank,
+                live: true,
+                feedback,
+                imported: { source: "WhatsApp export", client, time },
+              });
+              change(true);
             }}
           />
           <Editor

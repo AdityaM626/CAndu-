@@ -213,7 +213,13 @@ export const samples: { name: string; feedback: string; brief: Brief }[] = [
     },
   },
 ];
+export type ImportInfo = {
+  source: "WhatsApp export" | "Gmail";
+  client: string;
+  time?: string;
+};
 export type Draft = {
+  imported?: ImportInfo;
   unread?: boolean;
   mail?: import("./gmail").Origin;
   sent?: boolean;

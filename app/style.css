@@ -727,3 +727,61 @@ article b {
   gap: 10px;
   flex-wrap: wrap;
 }
+
+.chatImport {
+  width: min(94vw, 640px);
+}
+.chatImport select {
+  display: block;
+  width: 100%;
+  font: inherit;
+  color: var(--ink);
+  background: var(--bg);
+  padding: 10px;
+  margin: 6px 0 10px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+}
+.chatImport p,
+.chatImport [role="alert"],
+.chatImport input[type="file"] {
+  margin-bottom: 12px;
+}
+.chatList {
+  max-height: 36dvh;
+  overflow: auto;
+  border-block: 1px solid var(--line);
+  margin-bottom: 10px;
+}
+.chatList .chatItem {
+  padding: 12px 8px;
+  align-items: flex-start;
+  white-space: pre-wrap;
+  border-bottom: 1px solid var(--line);
+}
+.chatItem:has(:checked) {
+  background: var(--tint);
+}
+.chatItem:has(:enabled) span {
+  color: var(--ink);
+}
+.chatImport .sampleChat {
+  margin: 0 0 8px;
+}
+.chatImport input[type="file"] {
+  max-width: 100%;
+}
+.chatImport .chatItem input {
+  flex: none;
+}
+.chatImport .chatItem span,
+.importInfo {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.importInfo {
+  background: var(--tint);
+  color: var(--ink);
+  border-radius: 9px;
+  padding: 10px 12px;
+}

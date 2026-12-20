@@ -32,7 +32,11 @@ test("Gmail imports only selected text before generation", async ({ page }) => {
               {
                 id: "2",
                 payload: {
-                  headers: [{ name: "Subject", value: "Launch" }],
+                  headers: [
+                    { name: "Subject", value: "Launch" },
+                    { name: "From", value: "Tara <tara@example.test>" },
+                    { name: "Date", value: "Mon, 14 Dec 2026 12:42:23 +0530" },
+                  ],
                   parts: [
                     {
                       mimeType: "text/html",
@@ -69,6 +73,9 @@ test("Gmail imports only selected text before generation", async ({ page }) => {
   await expect(
     page.getByRole("button", { name: "Gemini", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".importInfo")).toHaveText(
+    "Gmail · Tara · Mon, 14 Dec 2026 12:42:23 +0530",
+  );
   expect(sent).toBe(false);
 });
 

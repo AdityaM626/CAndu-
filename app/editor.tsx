@@ -41,6 +41,19 @@ export default function Editor({
   update: (d: Draft) => void;
 }) {
   const { feedback, asset, live, brief, done, reply } = draft;
+  const info = draft.imported;
+  const attribution =
+    info &&
+    [
+      info.source,
+      info.client,
+      info.time &&
+        (info.source === "WhatsApp export"
+          ? info.time + " (time as shown in the export)"
+          : info.time),
+    ]
+      .filter(Boolean)
+      .join(" · ");
   const [error, fail] = useState(""),
     [reviewed, review] = useState(false),
     [checked, approve] = useState(false),
@@ -186,6 +199,7 @@ export default function Editor({
       : [
           "Revision Brief",
           asset.trim(),
+          attribution,
           result && titles[result.verdict],
           warning,
           result && summary(result),
@@ -252,6 +266,7 @@ export default function Editor({
                 edit({
                   feedback: samples[0].feedback,
                   mail: undefined,
+                  imported: undefined,
                   id: undefined,
                   sent: undefined,
                   brief: undefined,
@@ -274,6 +289,7 @@ export default function Editor({
               onChange={(e) => edit({ asset: e.target.value })}
             />
           </label>
+          {attribution && <p className="importInfo">{attribution}</p>}
           <label>
             Feedback
             <textarea
