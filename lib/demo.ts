@@ -219,6 +219,10 @@ export type ImportInfo = {
   time?: string;
 };
 export type Draft = {
+  clientName?: string;
+  caption?: string;
+  replacesId?: string;
+  generation?: { model: string; prompt_version: string };
   imported?: ImportInfo;
   unread?: boolean;
   mail?: import("./gmail").Origin;

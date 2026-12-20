@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { limit } from "../../../lib/demo";
-import { generate, ProviderError } from "../../../lib/gemini";
+import { generate, ProviderError, PROMPT_VERSION } from "../../../lib/gemini";
 import { retrySeconds } from "../../../lib/rate-limit";
 const input = z.strictObject({ feedback: z.string().max(limit).regex(/\S/) });
 export async function POST(req: Request) {
@@ -39,7 +39,12 @@ export async function POST(req: Request) {
       raw += decoder.decode(value, { stream: true });
     }
     const { feedback } = input.parse(JSON.parse(raw + decoder.decode()));
-    return Response.json(await generate(feedback));
+    return Response.json(await generate(feedback), {
+      headers: {
+        "X-Brief-Model": process.env.GEMINI_MODEL || "gemini-3.1-flash-lite",
+        "X-Brief-Prompt": PROMPT_VERSION,
+      },
+    });
   } catch (e) {
     if (e instanceof ProviderError)
       return Response.json({ error: e.message }, { status: e.status });

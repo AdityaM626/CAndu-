@@ -17,6 +17,7 @@ import {
   type Thread,
 } from "../lib/gmail";
 
+import { generation } from "../lib/records";
 import { replyFor, type Draft, type Brief, type ImportInfo } from "../lib/demo";
 const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
 type OAuth = {
@@ -137,23 +138,26 @@ export default function Gmail({
   }
   const [problem, explain] = useState("");
   const [progress, report] = useState("");
-  const finish = useEffectEvent((m: Match, brief: Brief) => {
-    const item: Draft = {
-      id: "gmail-" + m.id,
-      asset: m.subject.slice(0, 100),
-      feedback: m.text,
-      mail: m.mail,
-      imported: gmailInfo([m]),
-      live: true,
-      brief,
-      done: [],
-      reply: replyFor(brief, m.subject),
-    };
-    if (!complete(item, initial.current && safe && !dialog.current?.open))
-      throw Error("Could not save. Check browser storage.");
-    initial.current = false;
-    sender(m.from);
-  });
+  const finish = useEffectEvent(
+    (m: Match, brief: Brief, meta: Draft["generation"]) => {
+      const item: Draft = {
+        id: "gmail-" + m.id,
+        asset: m.subject.slice(0, 100),
+        feedback: m.text,
+        mail: m.mail,
+        imported: gmailInfo([m]),
+        live: true,
+        brief,
+        generation: meta,
+        done: [],
+        reply: replyFor(brief, m.subject),
+      };
+      if (!complete(item, initial.current && safe && !dialog.current?.open))
+        throw Error("Could not save. Check browser storage.");
+      initial.current = false;
+      sender(m.from);
+    },
+  );
   const alreadySaved = useEffectEvent((id: string) => exists(id));
   const [failed, skip] = useState<string[]>([]);
   useEffect(() => {
@@ -179,7 +183,7 @@ export default function Gmail({
           const data = await res.json();
           if (signal.aborted) return;
           if (!res.ok) throw Error(data.error || "Generation failed.");
-          if (data.verdict !== "none") finish(m, data);
+          if (data.verdict !== "none") finish(m, data, generation(res));
           imported.current.add(m.id);
         } catch (e) {
           if (signal.aborted) return;

@@ -81,11 +81,8 @@ export type Match = {
   time?: string;
 };
 export function gmailTime(m: Message) {
-  const value = header(m.payload, "date");
-  if (value) return value;
-  if (!m.internalDate) return;
-  const instant = new Date(Number(m.internalDate));
-  if (Number.isFinite(instant.getTime())) return instant.toISOString();
+  // internalDate is a delivery timestamp, not the sender's displayed time.
+  return header(m.payload, "date") || undefined;
 }
 export function feedbackMessage(
   m: Message & { internalDate?: string },

@@ -1,6 +1,7 @@
 "use client";
 import { useState, useRef } from "react";
 import {
+  Check,
   MessagesSquare,
   ListChecks,
   MessageCircleQuestion,
@@ -23,6 +24,8 @@ import {
   componentName,
   titles,
 } from "../lib/verdict";
+import { records, unavailable } from "../lib/record-client";
+import { generation, snapshot } from "../lib/records";
 import { sampleBrief } from "../lib/whatsapp";
 import { sendReply } from "../lib/gmail";
 import { samples, limit, replyFor, type Draft } from "../lib/demo";
@@ -42,6 +45,24 @@ export default function Editor({
   update: (d: Draft) => void;
 }) {
   const { feedback, asset, live, brief, done, reply } = draft;
+  const [recordId, savedRecord] = useState("");
+  const [recordError, recordFail] = useState("");
+  const saving = useRef(false);
+  async function saveRecord() {
+    if (!valid || !reviewed || busy || recordId || saving.current) return;
+    saving.current = true;
+    wait(true);
+    recordFail("");
+    try {
+      const [saved] = await records(snapshot(draft));
+      savedRecord(saved.id);
+    } catch (e) {
+      recordFail(e instanceof Error ? e.message : unavailable);
+    } finally {
+      saving.current = false;
+      wait(false);
+    }
+  }
   const info = draft.imported;
   const attribution =
     info &&
@@ -93,6 +114,10 @@ export default function Editor({
   }
   const source = useRef<HTMLTextAreaElement>(null);
   function edit(patch: Partial<Draft>) {
+    if (Object.keys(patch).some((k) => k !== "reply" && k !== "done")) {
+      savedRecord("");
+      recordFail("");
+    }
     update({ ...draft, ...patch });
     review(false);
     approve(false);
@@ -129,7 +154,13 @@ export default function Editor({
         body: JSON.stringify({ feedback }),
       });
       const data = await res.json();
-      if (res.ok) edit({ brief: data, done: [], reply: undefined });
+      if (res.ok)
+        edit({
+          generation: generation(res),
+          brief: data,
+          done: [],
+          reply: undefined,
+        });
       else fail(data.error);
     } catch {
       fail("Couldn’t reach the server. Retry.");
@@ -273,6 +304,10 @@ export default function Editor({
                     feedback: samples[0].feedback,
                     mail: undefined,
                     imported: undefined,
+                    clientName: undefined,
+                    caption: undefined,
+                    generation: undefined,
+                    replacesId: undefined,
                     id: undefined,
                     sent: undefined,
                     brief: undefined,
@@ -296,6 +331,25 @@ export default function Editor({
                 live ? "Asset name or version" : "e.g. Launch reel · V2"
               }
               onChange={(e) => edit({ asset: e.target.value })}
+            />
+          </label>
+          <label>
+            Client name <span>(optional)</span>
+            <input
+              disabled={busy}
+              maxLength={200}
+              value={draft.clientName ?? info?.client ?? draft.mail?.name ?? ""}
+              onChange={(e) => edit({ clientName: e.target.value })}
+            />
+          </label>
+          <label>
+            Caption sent to the client <span>(optional)</span>
+            <textarea
+              className="captionSent"
+              disabled={busy}
+              maxLength={5000}
+              value={draft.caption ?? ""}
+              onChange={(e) => edit({ caption: e.target.value })}
             />
           </label>
           {attribution && <p className="importInfo">{attribution}</p>}
@@ -330,8 +384,8 @@ export default function Editor({
           <p className="note">
             <LockKeyhole />
             {live
-              ? "Generating sends feedback to Gemini. The label stays out of the Gemini request."
-              : "Mock mode uses fixed examples. Feedback stays local."}
+              ? "Only feedback goes to Gemini when you generate."
+              : "Mock generation uses local examples. No Gemini request is made."}
           </p>
         </section>
         <section>
@@ -579,6 +633,12 @@ export default function Editor({
           </section>
         ))}
         <section className="review">
+          {draft.replacesId && (
+            <p>
+              Saving this correction creates a new record. The original stays in
+              your log.
+            </p>
+          )}
           {warning && <p className="informal">{warning}</p>}
           <p>
             {result?.verdict === "none"
@@ -609,6 +669,36 @@ export default function Editor({
               {copy === "Copied!" ? copy : "Copy brief"}
             </button>
           </div>
+          {recordId ? (
+            <div className="recordSuccess" role="status">
+              <strong>
+                <Check /> Approval record saved
+              </strong>
+              <p>
+                Your reviewed decision and evidence are in the log. No email was
+                sent.
+              </p>
+              <a href={"/approval-log#" + recordId}>
+                View in approval log <ArrowRight />
+              </a>
+            </div>
+          ) : (
+            <div className="recordSave">
+              <p>
+                Saving a record stores the label, caption, client, feedback and
+                reviewed brief in Supabase. No email is sent.
+              </p>
+              <button
+                type="button"
+                className="primary"
+                disabled={!valid || !reviewed || busy}
+                onClick={saveRecord}
+              >
+                {saving.current ? "Saving record…" : "Save approval record"}
+              </button>
+              {recordError && <p role="alert">{recordError}</p>}
+            </div>
+          )}
         </section>
       </div>
     </div>

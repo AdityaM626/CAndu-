@@ -2,7 +2,7 @@
 const windows = new Map<string, { count: number; end: number }>();
 const minute = 60_000;
 const maxClients = 10000;
-export function retrySeconds(client: string, now = Date.now()) {
+export function retrySeconds(client: string, now = Date.now(), limit = 30) {
   let window = windows.get(client);
   if (!window || window.end <= now) {
     if (windows.size >= maxClients) {
@@ -14,6 +14,6 @@ export function retrySeconds(client: string, now = Date.now()) {
     windows.set(client, window);
   }
   window.count++;
-  if (window.count <= 30) return 0;
+  if (window.count <= limit) return 0;
   return Math.ceil((window.end - now) / 1000);
 }

@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState } from "react";
+import { useRef, useState, useEffect } from "react";
 import { MessagesSquare } from "lucide-react";
 import { limit } from "../lib/demo";
 import {
@@ -35,6 +35,13 @@ export default function WhatsAppImport({
   const senders = Array.from(new Set(messages.map((m) => m.sender)));
   const feedback = selectedFeedback(messages, client, selected);
   const start = page * pageSize;
+
+  useEffect(() => {
+    if (!live && window.location.hash === "#sample-chat") {
+      setMessages(parseChat(sampleChat));
+      dialog.current?.showModal();
+    }
+  }, [live]);
 
   function chooseClient(sender: string) {
     setClient(sender);

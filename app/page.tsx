@@ -22,6 +22,8 @@ import {
 import { type Origin } from "../lib/gmail";
 import { samples, type Draft } from "../lib/demo";
 import WhatsAppImport from "./whatsapp";
+import { records, unavailable } from "../lib/record-client";
+import { correction } from "../lib/records";
 import Gmail from "./gmail";
 import Editor from "./editor";
 const key = "revision-brief.history.v1";
@@ -46,7 +48,34 @@ export default function Page() {
     [notice, message] = useState("");
   useEffect(() => {
     try {
-      if (localStorage.getItem(modeKey) === "gemini")
+      const target = location.hash.slice(1);
+      if (target.startsWith("correct-")) {
+        wait(true);
+        void records()
+          .then((rows) => {
+            const id = target.slice(8);
+            const original = rows.find((r) => r.id === id);
+            if (!original || rows.some((r) => r.replaces_id === id))
+              return message(
+                "Open the latest record in the approval log to correct it.",
+              );
+            set(correction(original));
+            restart((n) => n + 1);
+            change(true);
+            window.history.replaceState(null, "", "/");
+          })
+          .catch(() => {
+            message(unavailable);
+          })
+          .finally(() => {
+            wait(false);
+          });
+      }
+      if (
+        target !== "sample-chat" &&
+        !target.startsWith("correct-") &&
+        localStorage.getItem(modeKey) === "gemini"
+      )
         set({ ...blank, live: true });
       const data = JSON.parse(localStorage.getItem(key) || "[]");
       if (!Array.isArray(data)) throw Error();
@@ -151,6 +180,10 @@ export default function Page() {
           </i>
           Revision Brief
         </strong>
+        <a className="logLink" href="/approval-log">
+          <History />
+          Approval log
+        </a>
         <fieldset disabled={busy}>
           <button
             className="primary new"
@@ -251,7 +284,7 @@ export default function Page() {
         </fieldset>
         <p className="foot">
           <Monitor />
-          Saved only in this browser
+          Briefs saved locally · Records in Supabase
         </p>
       </aside>
       <div className="workspace">
@@ -356,6 +389,12 @@ export default function Page() {
               )}
             </button>
           </div>
+          {draft.replacesId && (
+            <p className="importInfo">
+              Correcting a record · Review and save to add a replacement.{" "}
+              <a href={"/approval-log#" + draft.replacesId}>View original</a>
+            </p>
+          )}
           {notice && <p role="alert">{notice}</p>}
           {draft.live && (
             <Gmail

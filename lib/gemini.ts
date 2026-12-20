@@ -2,7 +2,7 @@ import { z } from "zod";
 import { components, deriveVerdict, type Verdict } from "./verdict";
 const component = z.enum(components);
 const text = z.string().min(1).max(5000);
-const schema = z.strictObject({
+export const schema = z.strictObject({
   approvals: z
     .array(
       z.strictObject({ component, source_quote: text, informal: z.boolean() }),
