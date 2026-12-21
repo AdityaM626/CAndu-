@@ -37,7 +37,7 @@ Switch to **Live AI** to analyse custom text with Google Gemini. Only use conten
 
 The app derives a decision from approvals, edits, questions and schedule notes. The five outcomes are **Approved**, **Approved with changes**, **Changes requested**, **Unclear** and **Unrelated message**. A component with an open edit or question stays unresolved. Informal approvals carry a warning. Schedule instructions appear separately.
 
-The [live extraction implementation](https://github.com/AdityaM626/CAndu-/blob/f39703d7dea7859e8b81f558d776d7f761f58bce/lib/gemini.ts) checks quotes against the feedback. It allows canonical Unicode and whitespace differences, then restores the original source span. Unmatched quotes get up to two targeted retries. If only some items can be verified, the draft flags the others for human review and blocks recording and sending. If no evidence can be verified, generation fails. Even an exact quote can be misinterpreted. Check meaning, negations and missing requests before review.
+The [live extraction implementation](https://github.com/AdityaM626/revision-brief/blob/f39703d7dea7859e8b81f558d776d7f761f58bce/lib/gemini.ts) checks quotes against the feedback. It allows canonical Unicode and whitespace differences, then restores the original source span. Unmatched quotes get up to two targeted retries. If only some items can be verified, the draft flags the others for human review and blocks recording and sending. If no evidence can be verified, generation fails. Even an exact quote can be misinterpreted. Check meaning, negations and missing requests before review.
 
 ## What gets saved
 
@@ -73,7 +73,13 @@ Open [127.0.0.1:3000](http://127.0.0.1:3000). Examples work without credentials.
 - **Gmail** — Enable the [Gmail API](https://console.cloud.google.com/apis/library/gmail.googleapis.com), add OAuth test users and configure [a web client](https://console.cloud.google.com/auth/clients) with the exact JavaScript origin, including scheme and port. Request `gmail.readonly` and `gmail.send`. The browser keeps the access token in memory. Ending a session does not revoke the Google grant.
 - **Deployment** — Configure each Vercel project and environment separately before building. Keep server keys out of Git and all `NEXT_PUBLIC_` variables. Production and preview use separate projects.
 
-## Verification
+## Testing
+
+**Development evaluation** — Revision Brief classified **44 of 50 decisions correctly (88%)** and produced **0 false approvals across 31 synthetic non-approval cases**. This was a single development run with Gemini Flash-Lite and prompt 2.0.8.
+
+A correct decision was only one part of the test. **36 of 50 cases (72%)** also passed every check for quotes, tasks, schedule notes, conflicts and informal approvals. Of the five cases held out from earlier prompt tuning, two passed every check. These figures describe that synthetic dataset, not performance on real client messages. [See the full results and scoring definitions](eval-results/README.md).
+
+### Run the checks locally
 
 ```sh
 npm test
