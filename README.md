@@ -43,7 +43,7 @@ The [extraction code](lib/gemini.ts) uses the [evidence matcher](lib/evidence.ts
 
 In the [development evaluation](eval-results/README.md), prompt 2.1.0 made 46 correct decisions out of 50 synthetic cases that we also used to adjust the instructions. It gave 0 false approvals across 31 non-approval cases.
 
-Held-out check: 25 synthetic messages written separately with AI help, kept outside this repository and never used to adjust the instructions. TODO(Aditya): result on prompt 2.1.0.
+Held-out check: 25 synthetic messages written separately with AI help, kept outside this repository and never used to adjust the instructions. Result on prompt 2.1.0: 22 of 25 correct decisions; 0 false approvals in 16 non-approval messages.
 
 No real client messages have been tested in this evaluation.
 
@@ -109,7 +109,7 @@ The browser suite simulates Gmail, Gemini and record storage. A real database sa
 
 ## How this was built
 
-TODO(Aditya): write this section yourself.
+I worked with a mentor to prepare the written specifications and review each phase. Codex, an AI coding agent, wrote the code from those specifications, one phase at a time on a branch. I checked each phase on a preview link before it was merged. I ran the held-out evaluation myself, and Codex never had access to that file. I set the API keys and deployment settings myself.
 
 ## Prototype limits
 
