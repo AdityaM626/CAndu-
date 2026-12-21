@@ -27,6 +27,8 @@ export function generation(res: Response) {
 }
 
 export function snapshot(d: Draft): RecordInput {
+  if (d.brief?.evidence_review?.length)
+    throw Error("Resolve unverified evidence before recording a decision.");
   const {
     verdict,
     approvals,

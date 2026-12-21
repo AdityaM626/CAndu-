@@ -1,3 +1,4 @@
+import { generate } from "../lib/gemini";
 import { test, expect } from "@playwright/test";
 test.use({ channel: "chrome" });
 test("Gmail imports only selected text before generation", async ({ page }) => {
@@ -302,4 +303,114 @@ test("only an existing brief thread captures a short approval as a draft", async
     "Approved, go ahead",
     "Please change logo",
   ]);
+});
+
+test("automatic HTML email keeps source text and quarantines unmatched evidence", async ({
+  page,
+}) => {
+  test.skip(!process.env.GMAIL_TEST_URL);
+
+  const originalKey = process.env.GEMINI_API_KEY;
+  const html =
+    "<div>Hi studio,<div>Please update the&nbsp;poster<br>logo hatao!</div><div>Price galat haii.</div></div><script>Approved</script>";
+  const text =
+    "Hi studio,\nPlease update the\u00a0poster\nlogo hatao!\nPrice galat haii.";
+  const requests: string[] = [];
+  await page.route("https://accounts.google.com/gsi/client", (r) =>
+    r.fulfill({
+      contentType: "application/javascript",
+      body: "window.google={accounts:{oauth2:{initTokenClient:o=>({requestAccessToken:()=>o.callback({access_token:'fake',scope:o.scope})})}}}",
+    }),
+  );
+  await page.route("https://gmail.googleapis.com/**", (r) =>
+    r.fulfill({
+      json: r.request().url().includes("/threads/html?")
+        ? {
+            messages: [
+              {
+                id: "one",
+                labelIds: ["INBOX"],
+                payload: {
+                  mimeType: "text/html",
+                  headers: [
+                    { name: "From", value: "Ravi <ravi@example.test>" },
+                    { name: "Subject", value: "Poster revisions" },
+                    { name: "Message-ID", value: "<one@example.test>" },
+                  ],
+                  body: { data: Buffer.from(html).toString("base64url") },
+                },
+              },
+            ],
+          }
+        : { threads: [{ id: "html", historyId: "1" }] },
+    }),
+  );
+  await page.route("**/api/brief", async (r) => {
+    const { feedback } = r.request().postDataJSON();
+    process.env.GEMINI_API_KEY = "stub";
+    try {
+      const output = await generate(feedback, async (_, init) => {
+        requests.push(
+          JSON.parse(JSON.parse(String(init?.body)).contents[0].parts[0].text)
+            .feedback,
+        );
+        const data =
+          requests.length === 1
+            ? {
+                edit_tasks: [
+                  {
+                    component: "creative",
+                    task: "Remove logo",
+                    source_quote: "Please update the poster logo hatao!",
+                  },
+                  {
+                    component: "creative",
+                    task: "Correct price",
+                    source_quote: "Price galat hai.",
+                  },
+                ],
+                approvals: [],
+                schedule_notes: [],
+                clarifying_questions: [],
+              }
+            : { quotes: [{ id: 0, source_quote: "Price galat hai." }] };
+        return Response.json({
+          candidates: [
+            {
+              finishReason: "STOP",
+              content: { parts: [{ text: JSON.stringify(data) }] },
+            },
+          ],
+        });
+      });
+      await r.fulfill({ json: output });
+    } finally {
+      if (originalKey === undefined) delete process.env.GEMINI_API_KEY;
+      else process.env.GEMINI_API_KEY = originalKey;
+    }
+  });
+  await page.goto(process.env.GMAIL_TEST_URL!);
+  for (const name of ["Live AI", "Import from Gmail", "Connect Gmail"])
+    await page.getByRole("button", { name, exact: true }).click();
+  await expect(page.getByText("Human review required")).toBeVisible();
+  expect(requests).toEqual([text, text, text]);
+  await expect(page.getByPlaceholder(/Paste/)).toHaveValue(text);
+  await expect(
+    page.getByLabel("Edit checklist 1", { exact: true }),
+  ).toHaveValue("Remove logo");
+  await expect(page.getByText("Edit 2 · the video or design")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Save approval record" }),
+  ).toBeDisabled();
+  await expect(
+    page.getByRole("button", { name: "Draft client reply" }),
+  ).toBeDisabled();
+  await page.locator(".tasks .quote").click();
+  expect(
+    await page
+      .getByPlaceholder(/Paste/)
+      .evaluate((el: HTMLTextAreaElement) =>
+        el.value.slice(el.selectionStart, el.selectionEnd),
+      ),
+  ).toBe("Please update the\u00a0poster\nlogo hatao!");
 });

@@ -174,7 +174,8 @@ export default function Editor({
   const count = tasks.filter((_, i) => done[i]).length;
   // Legacy drafts keep their original checklist until the user regenerates.
   const result = brief?.verdict ? brief : undefined;
-  const warning = result ? informalNotice(result) : "";
+  const pending = result?.evidence_review;
+  const warning = result && !pending?.length ? informalNotice(result) : "";
   const valid =
     !!result &&
     result.verdict !== "none" &&
@@ -214,9 +215,10 @@ export default function Editor({
   function locate(text: string) {
     highlight(text);
     const field = source.current!,
-      start = feedback.indexOf(text);
+      selected = text.replace(/\r\n?/g, "\n"),
+      start = field.value.indexOf(selected);
     field.focus({ preventScroll: true });
-    field.setSelectionRange(start, start + text.length);
+    if (start >= 0) field.setSelectionRange(start, start + selected.length);
     field.scrollIntoView({ block: "nearest" });
   }
   function evidenceLabel(component: Component) {
@@ -530,12 +532,36 @@ export default function Editor({
                     : "Review required"}
                 </h2>
                 <p>
-                  {consistent(result)
+                  {pending?.length || consistent(result)
                     ? summary(result)
                     : "Your edits no longer match the verdict. Regenerate before review."}
                 </p>
               </div>
               {warning && <p className="informal">{warning}</p>}
+              {!!pending?.length && (
+                <div role="alert" className="evidenceReview">
+                  <b>Human review required</b>
+                  <p>
+                    Gemini couldn’t verify these quotes. The affected items are
+                    excluded.
+                  </p>
+                  <ul>
+                    {pending.map(({ kind, component, position }) => (
+                      <li key={kind + position}>
+                        {
+                          {
+                            approvals: "Approval",
+                            edit_tasks: "Edit",
+                            schedule_notes: "Schedule note",
+                            clarifying_questions: "Question",
+                          }[kind]
+                        }{" "}
+                        {position} · {componentName(component)}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
               {result.approvals.map((a, i) => (
                 <article
                   key={i}
@@ -651,11 +677,13 @@ export default function Editor({
           )}
           {warning && <p className="informal">{warning}</p>}
           <p>
-            {result?.verdict === "none"
-              ? "There’s no content decision to confirm."
-              : result && !valid
-                ? "Check blank items and make sure edits still match the verdict."
-                : "Check every suggestion against its quote. A match can still miss the meaning."}
+            {pending?.length
+              ? "Check the original message and regenerate to resolve missing evidence."
+              : result?.verdict === "none"
+                ? "There’s no content decision to confirm."
+                : result && !valid
+                  ? "Check blank items and make sure edits still match the verdict."
+                  : "Check every suggestion against its quote. A match can still miss the meaning."}
           </p>
           <div className="row">
             <label>

@@ -222,10 +222,13 @@ test("approval and schedule quotes must both be exact", async () => {
   for (const key of ["approvals", "schedule_notes"] as const) {
     const bad = structuredClone(brief);
     bad[key][0].source_quote = "invented";
-    await assert.rejects(
-      generate(feedback, async () => reply(bad)),
-      /quote/,
-    );
+    const partial = await generate(feedback, async () => reply(bad));
+    assert.equal(partial.verdict, "unclear");
+    assert.equal(partial[key].length, 0);
+    assert.equal(partial.evidence_review?.[0].kind, key);
+    assert.deepEqual(partial.edit_tasks, brief.edit_tasks);
+    assert.equal(consistent(partial), false);
+    assert.ok(!JSON.stringify(partial).includes("invented"));
   }
 });
 test("informal confirmation is an optional statement naming the asset", () => {
@@ -444,4 +447,207 @@ test("dispute example and currency repair preserve price evidence", async () => 
     ],
   };
   assert.deepEqual(await generate(feedback, async () => reply(stripped)), b);
+});
+
+import { evidenceMatcher } from "../lib/evidence";
+import { snapshot } from "../lib/records";
+
+test("Gmail plain text keeps hard wraps, nonbreaking spaces and typos exactly", async () => {
+  const raw =
+    "Hi team,\r\nPlease update the\r\nposter\u00a0design, it's not upto the mark.\r\n\r\nOn Monday Ravi wrote:\r\n> Approved";
+  const email = feedbackMessage(
+    {
+      id: "test",
+      labelIds: ["INBOX"],
+      payload: {
+        headers: [{ name: "From", value: "test@example.test" }],
+        parts: [
+          {
+            mimeType: "text/plain",
+            body: { data: Buffer.from(raw).toString("base64url") },
+          },
+          {
+            mimeType: "text/html",
+            body: {
+              data: Buffer.from("<p>different</p>").toString("base64url"),
+            },
+          },
+        ],
+      },
+    },
+    false,
+  )!;
+  assert.equal(email.text, raw.split("\r\n\r\n")[0]);
+  let count = 0;
+  const result = await generate(email.text, async () => {
+    count++;
+    return reply({
+      approvals: [],
+      schedule_notes: [],
+      clarifying_questions: [],
+      edit_tasks: [
+        {
+          task: "Update design",
+          component: "creative",
+          source_quote:
+            "Please update the poster design, it's not upto the mark.",
+        },
+      ],
+    });
+  });
+  assert.equal(count, 1);
+  assert.equal(result.edit_tasks[0].source_quote, email.text.slice(10));
+  assert.equal(evidenceMatcher(email.text)("Approved"), undefined);
+});
+
+test("only canonical Unicode and whitespace vary, never spelling, case, negation or punctuation", () => {
+  const match = evidenceMatcher(
+    "Cafe\u0301\t  ka logo chhota karo… ₹599! Unapproved. 👩‍💻",
+  );
+  assert.equal(match("Café ka logo"), "Cafe\u0301\t  ka logo");
+  for (const quote of [
+    "Cafe",
+    "chota karo",
+    "chhota karo...",
+    "₹549!",
+    "₹599?",
+    "approved",
+    "UnApproved",
+    "👩",
+    "unrelated",
+    " ",
+    "ka logo karo",
+    "chhota\u200bkaro",
+    "₹５９９",
+  ])
+    assert.equal(match(quote), undefined, quote);
+});
+
+test("two targeted corrections preserve supported items and never accept corrected Hinglish", async () => {
+  const text =
+    "Logo hatao! Price galat haii, theek kar do. Caption mat badalna.";
+  const data = {
+    approvals: [],
+    schedule_notes: [],
+    clarifying_questions: [],
+    edit_tasks: [
+      {
+        component: "creative",
+        task: "Remove logo",
+        source_quote: "Logo hatao!",
+      },
+      {
+        component: "creative",
+        task: "Fix price",
+        source_quote: "Price galat hai, theek kar do.",
+      },
+      {
+        component: "caption",
+        task: "Keep caption",
+        source_quote: "Caption mat badalna!",
+      },
+    ],
+  };
+  const requests: any[] = [];
+  const output = await generate(text, async (_, init) => {
+    const body = JSON.parse(String(init?.body));
+    requests.push(body);
+    if (requests.length === 1) return reply(data);
+    return reply({
+      quotes:
+        requests.length === 2
+          ? [
+              { id: 0, source_quote: "Price galat haii, theek kar do." },
+              { id: 1, source_quote: "Caption mat badalna!" },
+            ]
+          : [{ id: 1, source_quote: "Caption mat badalna." }],
+    });
+  });
+  assert.equal(requests.length, 3);
+  const inputs = requests.map((r) => JSON.parse(r.contents[0].parts[0].text));
+  assert.deepEqual(
+    inputs.map((i) => i.feedback),
+    [text, text, text],
+  );
+  assert.deepEqual(
+    inputs.slice(1).map((i) => i.failed.length),
+    [2, 1],
+  );
+  assert.match(requests[1].systemInstruction.parts[0].text, /verbatim/);
+  assert.ok(output.edit_tasks.every((t) => text.includes(t.source_quote)));
+  assert.equal(output.evidence_review, undefined);
+});
+test("persistent invalid evidence is quarantined and cannot upgrade an approval", async () => {
+  const text = "Cover approved. Please crop it.";
+  const lists = {
+    approvals: [
+      {
+        component: "creative",
+        informal: false,
+        source_quote: "Cover approved.",
+      },
+    ],
+    schedule_notes: [],
+    clarifying_questions: [],
+    edit_tasks: [
+      { component: "creative", task: "Add a logo", source_quote: "Add logo!" },
+    ],
+  };
+  let calls = 0;
+  const b = await generate(text, async () =>
+    ++calls === 1
+      ? reply(lists)
+      : reply({ quotes: [{ id: 0, source_quote: "Invented" }] }),
+  );
+  assert.equal(calls, 3);
+  assert.equal(b.verdict, "unclear");
+  assert.equal(b.edit_tasks.length, 0);
+  assert.equal(b.evidence_review?.[0].kind, "edit_tasks");
+  assert.ok(!JSON.stringify(b).includes("Invented"));
+  assert.equal(consistent(b), false);
+  assert.throws(
+    () =>
+      snapshot({
+        live: true,
+        asset: "Cover",
+        feedback: text,
+        brief: b,
+        done: [],
+      }),
+    /unverified/,
+  );
+});
+
+test("blank evidence can be repaired once, while unmatched and duplicate IDs cannot replace it", async () => {
+  const text = "Please crop the image.";
+  const lists = {
+    edit_tasks: [{ component: "creative", task: "Crop", source_quote: "" }],
+    approvals: [],
+    clarifying_questions: [],
+    schedule_notes: [],
+  };
+  let n = 0;
+  const result = await generate(text, async () =>
+    ++n === 1
+      ? reply(lists)
+      : reply({ quotes: [{ id: 0, source_quote: text }] }),
+  );
+  assert.equal(n, 2);
+  assert.equal(result.edit_tasks[0].source_quote, text);
+  n = 0;
+  await assert.rejects(
+    generate(text, async () =>
+      ++n === 1
+        ? reply(lists)
+        : reply({
+            quotes: [
+              { id: 0, source_quote: text },
+              { id: 0, source_quote: text },
+              { id: 3, source_quote: text },
+            ],
+          }),
+    ),
+    /No evidence quote/,
+  );
+  assert.equal(n, 3);
 });

@@ -36,6 +36,7 @@ export function deriveVerdict(b: Omit<Brief, "verdict">): Verdict {
 }
 
 export function consistent(b: Brief) {
+  if (b.evidence_review?.length) return false;
   const approvals = b.approvals.length;
   const tasks = b.edit_tasks.length;
   const questions = b.clarifying_questions.length;
@@ -63,6 +64,8 @@ export function componentName(component: Component) {
 }
 
 export function summary(b: Brief) {
+  if (b.evidence_review?.length)
+    return "Check the original message and regenerate before confirming a decision.";
   if (b.verdict === "none") return "No content decision in this message.";
   const open = new Set<Component>();
   for (const task of b.edit_tasks) open.add(task.component);

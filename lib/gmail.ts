@@ -63,11 +63,15 @@ export function body(part: Part) {
   const template = document.createElement("template");
   template.innerHTML = extract(part, "text/html");
   template.content
-    .querySelectorAll("script,style,head,noscript")
+    .querySelectorAll("script,style,head,noscript,template,[hidden]")
     .forEach((el) => el.remove());
   template.content
-    .querySelectorAll("br,p,div,li,tr")
-    .forEach((el) => el.after("\n"));
+    .querySelectorAll("br,p,div,li,tr,td,th,h1,h2,h3,h4,h5,h6")
+    .forEach((el) => {
+      if (el.tagName !== "BR" && el.previousSibling?.textContent?.trim())
+        el.before("\n");
+      el.after("\n");
+    });
   return template.content.textContent?.trim() || "";
 }
 

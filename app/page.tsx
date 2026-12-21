@@ -272,7 +272,11 @@ export default function Page() {
                           <span className="clientName" title={x.mail.address}>
                             {x.mail.name}
                             <small>
-                              {x.sent ? "Sent · " : ""}
+                              {x.brief?.evidence_review?.length
+                                ? "Review needed · "
+                                : x.sent
+                                  ? "Sent · "
+                                  : ""}
                               {x.asset || "No subject"}
                             </small>
                           </span>

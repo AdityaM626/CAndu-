@@ -150,7 +150,9 @@ export default function Gmail({
         brief,
         generation: meta,
         done: [],
-        reply: replyFor(brief, m.subject),
+        reply: brief.evidence_review?.length
+          ? undefined
+          : replyFor(brief, m.subject),
       };
       if (!complete(item, initial.current && safe && !dialog.current?.open))
         throw Error("Could not save. Check browser storage.");
