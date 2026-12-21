@@ -1,6 +1,6 @@
 # Prompt audit for 2.0.6 → 2.0.7
 
-The [old instructions](https://github.com/AdityaM626/CAndu-/blob/680cc9b/lib/gemini.ts#L31-L49) contained 12 complete original inputs by case-insensitive substring matching. These were Explicit and emoji, Thumb, Soft yes, Nice, Okay, Go ahead, Publish, Final, Pending boss, Hedge, Check first and Schedule only. Four had at least four words. Festival also supplied several fragments.
+The [old instructions](https://github.com/AdityaM626/revision-brief/blob/680cc9b/lib/gemini.ts#L31-L49) contained 12 complete original inputs by case-insensitive substring matching. These were Explicit and emoji, Thumb, Soft yes, Nice, Okay, Go ahead, Publish, Final, Pending boss, Hedge, Check first and Schedule only. Four had at least four words. Festival also supplied several fragments.
 
 The old commits group many changes together. They establish the wording, but cannot prove why each sentence was written. This inventory includes both direct matches and likely case-driven additions. The clearest output-format shortcut was the required caption sentence. The revised test accepts paraphrases in either word order while still requiring both the caption and a reduction. Existing task counts, conflict flags, evidence and verdict expectations remain in force.
 
