@@ -34,7 +34,9 @@ function sample(i: number): Draft {
   return { ...blank, asset: name, feedback, brief };
 }
 export default function Page() {
+  const [ready, setReady] = useState(false);
   const [groupClosed, setGroupClosed] = useState<Record<string, boolean>>({});
+  const [connected, setConnected] = useState(false);
   const [sendToken, authorize] = useState("");
   const modeDialog = useRef<HTMLDialogElement>(null);
   const latest = useRef<Draft[]>([]);
@@ -49,6 +51,7 @@ export default function Page() {
     [notice, message] = useState("");
   useEffect(() => {
     try {
+      theme(localStorage.getItem("brief-theme") === "dark");
       const target = location.hash.slice(1);
       if (target.startsWith("correct-")) {
         wait(true);
@@ -86,6 +89,8 @@ export default function Page() {
       history(data);
     } catch {
       message("Local history unavailable.");
+    } finally {
+      setReady(true);
     }
   }, []);
   function persist(list: Draft[]) {
@@ -108,6 +113,7 @@ export default function Page() {
     modeDialog.current?.close();
     const live = !draft.live;
     authorize("");
+    setConnected(false);
     loadDraft(live ? { ...blank, live: true } : sample(0));
     try {
       localStorage.setItem(modeKey, live ? "gemini" : "mock");
@@ -157,6 +163,7 @@ export default function Page() {
       change(true);
     }
   }
+  if (!ready) return <p role="status">Loading editor…</p>;
   const workspace = saved.filter((item) => Boolean(item.live) === draft.live);
   return (
     <div
@@ -246,7 +253,7 @@ export default function Page() {
                   >
                     <Icon />
                     {label}
-                    <span>{items.length}</span>
+                    {draft.live && connected && <span>{items.length}</span>}
                     <ChevronRight />
                   </button>
                 </h4>
@@ -318,7 +325,7 @@ export default function Page() {
           <ChevronRight />
           <b>Brief editor</b>
           <div className="toggle">
-            {["Mock mode", "Gemini"].map((name, i) => (
+            {["Examples", "Live AI"].map((name, i) => (
               <button
                 disabled={busy}
                 key={name}
@@ -334,10 +341,23 @@ export default function Page() {
               </button>
             ))}
           </div>
-          <button aria-label="Toggle theme" onClick={() => theme(!dark)}>
+          <button
+            aria-label="Toggle theme"
+            onClick={() => {
+              theme(!dark);
+              try {
+                localStorage.setItem("brief-theme", dark ? "light" : "dark");
+              } catch {}
+            }}
+          >
             {dark ? <Sun /> : <Moon />}
           </button>
         </header>
+        <p className="modeHint">
+          {draft.live
+            ? "Live AI: your text is sent to Google Gemini"
+            : "Examples: fixed sample answers, no AI call"}
+        </p>
         <dialog
           className="modeDialog"
           ref={modeDialog}
@@ -345,7 +365,7 @@ export default function Page() {
           aria-describedby="modeDetails"
         >
           <h2 id="modeTitle">
-            Switch to {draft.live ? "Mock mode" : "Gemini"}?
+            Switch to {draft.live ? "Examples" : "Live AI"}?
           </h2>
           <p id="modeDetails">
             Switching discards this unsaved draft. Saved briefs stay in their
@@ -369,13 +389,11 @@ export default function Page() {
           <div className="row heading">
             <div>
               <h1>{draft.asset.trim() || "New brief"}</h1>
+              <p className="purpose">
+                Turn a client's reply into a clear decision: what they approved,
+                what they want changed, and the exact words that prove it.
+              </p>
               <p>
-                {draft.live
-                  ? "Gemini workspace"
-                  : samples.some((x) => x.feedback === draft.feedback)
-                    ? "Mock example"
-                    : "Mock workspace"}{" "}
-                ·{" "}
                 {dirty
                   ? "Unsaved changes"
                   : draft.id
@@ -412,10 +430,37 @@ export default function Page() {
           )}
           {notice && <p role="alert">{notice}</p>}
           <div className="imports">
+            <WhatsAppImport
+              key={String(draft.live)}
+              live={draft.live}
+              busy={busy}
+              dirty={dirty}
+              onImport={(feedback, client, time, creative, invented) => {
+                loadDraft({
+                  ...blank,
+                  live: draft.live,
+                  ...(invented
+                    ? {
+                        asset: "Lumeya winter range carousel",
+                        caption:
+                          "Winter skin, sorted. Meet the new Lumeya Barrier range, from ₹549. Link in bio.",
+                      }
+                    : {}),
+                  feedback,
+                  creative,
+                  imported: { source: "WhatsApp export", client, time },
+                });
+                change(true);
+              }}
+            />
+
             {draft.live && (
               <Gmail
                 busy={busy}
-                authorize={authorize}
+                authorize={(token, active) => {
+                  authorize(token);
+                  setConnected(active);
+                }}
                 knownThread={(thread) =>
                   latest.current.some(
                     (x) =>
@@ -467,22 +512,6 @@ export default function Page() {
                 }}
               />
             )}
-            <WhatsAppImport
-              key={String(draft.live)}
-              live={draft.live}
-              busy={busy}
-              dirty={dirty}
-              onImport={(feedback, client, time, creative) => {
-                loadDraft({
-                  ...blank,
-                  live: draft.live,
-                  feedback,
-                  creative,
-                  imported: { source: "WhatsApp export", client, time },
-                });
-                change(true);
-              }}
-            />
           </div>
           <Editor
             busy={busy}

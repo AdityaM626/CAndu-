@@ -35,7 +35,7 @@ for (const width of [390, 1280])
     await page.getByPlaceholder(/Paste/).fill("Custom input");
     await button("Generate brief").click();
     await expect(page.locator("main").getByRole("alert")).toContainText(
-      "Gemini",
+      "Live AI",
     );
   });
 
@@ -94,6 +94,7 @@ for (const width of [390, 1280]) {
     await expect(page.locator(".decision h2")).toHaveText("Approved");
     await expect(page.locator(".decision .informal")).toContainText("👍");
     await expect(page.locator(".review .informal")).toBeVisible();
+    await expect(page.locator(".informal")).toHaveCount(2);
     await page.getByLabel(/reviewed the brief/).check();
     await expect(button("Copy brief")).toBeEnabled();
     await button("Draft confirmation").click();
@@ -104,7 +105,7 @@ for (const width of [390, 1280]) {
     await choose("Festival post");
     await button("Toggle theme").click();
     await expect(page.locator(".decision")).toContainText(
-      "Open: creative, caption, schedule",
+      "Still to resolve: the video or design, the caption",
     );
     for (const quote of ["Baaki approved", "Friday ko post mat karna"]) {
       await page.locator(".quote").filter({ hasText: quote }).click();
@@ -149,7 +150,7 @@ test("legacy checklists remain accessible without invented approval", async ({
     ),
   );
   await page.goto(baseURL);
-  await page.getByRole("button", { name: "Gemini", exact: true }).click();
+  await page.getByRole("button", { name: "Live AI", exact: true }).click();
   await page.getByRole("button", { name: "Old campaign", exact: true }).click();
   await expect(page.getByText(/Older brief/)).toBeVisible();
   await expect(page.getByLabel("Complete task 1")).toBeChecked();
@@ -165,23 +166,23 @@ test("mode confirmation isolates drafts and supports cancellation", async ({
   const click = (name: string) =>
     page.getByRole("button", { name, exact: true }).click();
   await feedback.fill("Please crop the cover");
-  await click("Gemini");
+  await click("Live AI");
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
   await click("Cancel");
   await expect(dialog).toBeHidden();
   await expect(feedback).toHaveValue("Please crop the cover");
   await expect(
-    page.getByRole("button", { name: "Mock mode", exact: true }),
+    page.getByRole("button", { name: "Examples", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
-  await click("Gemini");
+  await click("Live AI");
   await click("Switch mode");
   await expect(feedback).toHaveValue("");
   await feedback.fill("Revised text");
-  await click("Mock mode");
+  await click("Examples");
   await expect(dialog).toBeVisible();
   await click("Switch mode");
-  await expect(feedback).toHaveValue(example);
+  await expect(feedback).toHaveValue("Approved 👍");
 });
 
 test("saved examples and real briefs stay in separate Read and Unread lists", async ({
@@ -193,15 +194,17 @@ test("saved examples and real briefs stay in separate Read and Unread lists", as
   const group = (name: string) =>
     page.getByRole("group", { name, exact: true });
   await click("Save brief");
-  await expect(group("Read")).toContainText("Launch reel");
-  await click("Gemini");
-  await expect(page.getByText("Examples", { exact: true })).toHaveCount(0);
+  await expect(group("Read")).toContainText("Explicit approval");
+  await click("Live AI");
+  await expect(
+    page.locator("aside h3").getByText("Examples", { exact: true }),
+  ).toHaveCount(0);
   await expect(page.getByText("Load example")).toHaveCount(0);
   await expect(group("Read")).toContainText("No read briefs yet");
   await expect(group("Unread")).toContainText("All caught up");
   await click("New brief");
   await expect(
-    page.getByRole("button", { name: "Gemini", exact: true }),
+    page.getByRole("button", { name: "Live AI", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
   await page.getByPlaceholder("Asset name or version").fill("Client project");
   await page.getByPlaceholder(/Paste/).fill("Please crop the image");
@@ -212,10 +215,10 @@ test("saved examples and real briefs stay in separate Read and Unread lists", as
   await readToggle.click();
   await click("Mark Client project as unread");
   await expect(group("Unread")).toContainText("Client project");
-  await click("Mock mode");
+  await click("Examples");
   await expect(group("Unread")).not.toContainText("Client project");
-  await expect(group("Read")).toContainText("Launch reel");
-  await click("Gemini");
+  await expect(group("Read")).toContainText("Explicit approval");
+  await click("Live AI");
   await click("Client project");
   await expect(group("Read")).toContainText("Client project");
 });

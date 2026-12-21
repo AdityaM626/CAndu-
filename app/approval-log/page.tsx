@@ -116,9 +116,6 @@ function Detail({
               Edit · {componentName(a.component)} — {a.task}
             </li>
           ))}
-          {row.schedule_notes.map((a, i) => (
-            <li key={"s" + i}>Schedule — {a.note}</li>
-          ))}
           {row.clarifying_questions.map((a, i) => (
             <li key={"q" + i}>
               {a.conflict ? "Conflict" : "Question"} ·{" "}
@@ -126,9 +123,20 @@ function Detail({
             </li>
           ))}
         </ul>
+        {!!row.schedule_notes.length && (
+          <>
+            <h3>Schedule notes</h3>
+            <ul>
+              {" "}
+              {row.schedule_notes.map((a, i) => (
+                <li key={"s" + i}>{a.note}</li>
+              ))}
+            </ul>
+          </>
+        )}
       </div>
       <p>
-        {row.model === "mock" ? "Mock example" : row.model} · Prompt{" "}
+        {row.model === "mock" ? "Examples" : row.model} · Prompt{" "}
         {row.prompt_version}
       </p>
       <details>
@@ -148,12 +156,16 @@ function download(rows: ApprovalRecord[]) {
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 export default function Log() {
+  const [dark, setDark] = useState(false);
   const [rows, setRows] = useState<ApprovalRecord[]>(),
     [error, fail] = useState(""),
     [id, open] = useState(""),
     [client, filter] = useState(""),
     [decision, choose] = useState("");
   useEffect(() => {
+    try {
+      setDark(localStorage.getItem("brief-theme") === "dark");
+    } catch {}
     const sync = () => {
       open(location.hash.slice(1));
       window.scrollTo(0, 0);
@@ -176,7 +188,7 @@ export default function Log() {
     rows?.filter((r) => r.replaces_id).map((r) => [r.replaces_id, r]),
   );
   return (
-    <div className="shell logShell">
+    <div className={dark ? "shell logShell dark" : "shell logShell"}>
       <main>
         <a href="/">
           <ArrowLeft /> Brief editor
@@ -303,7 +315,7 @@ export default function Log() {
                         <td data-label="Recorded">{date(r.recorded_at)}</td>
                         <td data-label="Source">
                           {sources[r.source]}
-                          {r.model === "mock" ? " · Mock" : ""}
+                          {r.model === "mock" ? " · Examples" : " · Live AI"}
                         </td>
                       </tr>
                     ))}

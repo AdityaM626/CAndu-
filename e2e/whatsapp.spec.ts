@@ -56,7 +56,7 @@ test("phone upload, selection, private generation, copy and saved attribution", 
   await page.goto(url);
   const click = (name: string) =>
     page.getByRole("button", { name, exact: true }).click();
-  await click("Gemini");
+  await click("Live AI");
   await click("Import from WhatsApp");
   const dialog = page.getByRole("dialog");
   const checkScreen = async (name: string) => {
@@ -166,7 +166,7 @@ test("sample, limit and paste fallback on a narrow phone", async ({ page }) => {
   await page.getByText("Import from WhatsApp").click();
   await page.getByText("Try invented sample chat").click();
   const dialog = page.getByRole("dialog");
-  await expect(dialog.getByRole("checkbox")).toHaveCount(6);
+  await expect(dialog.getByRole("checkbox")).toHaveCount(8);
   expect(await dialog.evaluate((d) => d.scrollWidth <= d.clientWidth)).toBe(
     true,
   );
@@ -176,11 +176,12 @@ test("sample, limit and paste fallback on a narrow phone", async ({ page }) => {
       mimeType: "text/plain",
       buffer: Buffer.from(text),
     });
-  await dialog.getByRole("combobox").selectOption("Tara");
-  await dialog.getByRole("checkbox").nth(3).check();
-  await dialog.getByRole("checkbox").nth(4).check();
+  await dialog.getByRole("combobox").selectOption("Priya Lumeya");
+  await dialog.getByRole("checkbox").nth(2).check();
   await dialog.getByText("Use selected messages").click();
-  await expect(page.locator(".importInfo")).toContainText("14/05/26, 2:15 PM");
+  await expect(page.locator(".importInfo")).toContainText(
+    "05/12/26, 9:48:30 AM",
+  );
   await page.route("**/api/brief", (route) => route.abort());
   await page
     .getByRole("button", { name: "Generate brief", exact: true })
@@ -189,7 +190,7 @@ test("sample, limit and paste fallback on a narrow phone", async ({ page }) => {
     "Approved with changes",
   );
   await page.getByRole("button", { name: "Save brief", exact: true }).click();
-  await page.getByRole("button", { name: "Gemini", exact: true }).click();
+  await page.getByRole("button", { name: "Live AI", exact: true }).click();
   await page.getByText("Import from WhatsApp").click();
   await upload(macChat.replace("Thanks!", "x".repeat(5001)));
   await dialog.getByRole("combobox").selectOption("Tara");

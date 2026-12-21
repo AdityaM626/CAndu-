@@ -29,6 +29,23 @@ export const demo: Brief = {
 };
 
 export const samples: { name: string; feedback: string; brief: Brief }[] = [
+  {
+    name: "Explicit approval",
+    feedback: "Approved 👍",
+    brief: {
+      verdict: "approved",
+      approvals: [
+        {
+          component: "whole_post",
+          source_quote: "Approved 👍",
+          informal: false,
+        },
+      ],
+      edit_tasks: [],
+      schedule_notes: [],
+      clarifying_questions: [],
+    },
+  },
   { name: "Launch reel", feedback: example, brief: demo },
   {
     name: "Product teaser",
@@ -109,23 +126,6 @@ export const samples: { name: string; feedback: string; brief: Brief }[] = [
       verdict: "approved",
       approvals: [
         { component: "whole_post", source_quote: "👍", informal: true },
-      ],
-      edit_tasks: [],
-      schedule_notes: [],
-      clarifying_questions: [],
-    },
-  },
-  {
-    name: "Explicit approval",
-    feedback: "Approved 👍",
-    brief: {
-      verdict: "approved",
-      approvals: [
-        {
-          component: "whole_post",
-          source_quote: "Approved 👍",
-          informal: false,
-        },
       ],
       edit_tasks: [],
       schedule_notes: [],

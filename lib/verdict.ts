@@ -54,7 +54,12 @@ export function consistent(b: Brief) {
 }
 
 export function componentName(component: Component) {
-  return component === "whole_post" ? "whole post" : component;
+  return {
+    creative: "the video or design",
+    caption: "the caption",
+    whole_post: "the whole post",
+    schedule: "schedule",
+  }[component];
 }
 
 export function summary(b: Brief) {
@@ -62,41 +67,34 @@ export function summary(b: Brief) {
   const open = new Set<Component>();
   for (const task of b.edit_tasks) open.add(task.component);
   for (const question of b.clarifying_questions) open.add(question.component);
-  if (b.schedule_notes.length) open.add("schedule");
+  open.delete("schedule");
   const approved = new Set(b.approvals.map((a) => a.component));
-  if (!b.schedule_notes.length && !approved.has("schedule"))
-    open.delete("schedule");
-  const pending = components.filter((c) => open.has(c)).map(componentName);
-  if (approved.has("whole_post")) {
-    if (!open.size) return "Approved: whole post.";
-    return (
-      "Approved apart from the open items below. Open: " +
-      pending.join(", ") +
-      "."
-    );
-  }
+  approved.delete("schedule");
+  const whole = approved.has("whole_post");
   const clear = components.filter(
     (c) => approved.has(c) && !open.has(c) && !open.has("whole_post"),
   );
-  const confirmed = clear.length
-    ? "Approved: " + clear.map(componentName).join(", ") + "."
-    : "No approval confirmed.";
-  const missing = components.filter(
+  const pending = components.filter(
     (c) =>
-      c !== "whole_post" &&
-      c !== "schedule" &&
-      !clear.includes(c) &&
-      !open.has(c),
+      open.has(c) ||
+      (!whole &&
+        clear.length > 0 &&
+        (c === "creative" || c === "caption") &&
+        !clear.includes(c)),
   );
-  return [
-    confirmed,
-    pending.length ? "Open: " + pending.join(", ") + "." : "",
-    clear.length && missing.length
-      ? "Not yet approved: " + missing.join(", ") + "."
-      : "",
-  ]
-    .filter(Boolean)
-    .join(" ");
+  const confirmed = whole
+    ? open.size || b.schedule_notes.length
+      ? "Approved apart from the open items below."
+      : "Approved: the whole post."
+    : clear.length
+      ? "Approved: " + clear.map(componentName).join(", ") + "."
+      : "No approval confirmed.";
+  return (
+    confirmed +
+    (pending.length
+      ? " Still to resolve: " + pending.map(componentName).join(", ") + "."
+      : "")
+  );
 }
 
 export function informalNotice(b: Brief) {

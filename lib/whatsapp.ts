@@ -50,19 +50,15 @@ export function selectedFeedback(
     .join("\n\n");
 }
 
-// Invented fixture only. The marker prevents treating an unknown export as this format.
-const marker = "Revision Brief | Invented chat";
-export const sampleChat = `${marker}
-14/05/26, 09:00 | system | Messages are encrypted
-14/05/26, 09:01 | system | Kabir added Tara
-14/05/26, 09:02 | Kabir | Sharing the café launch reel, version three.
-14/05/26, 09:03 | Kabir | <media omitted>
-14/05/26, 09:05 | Tara | Thanks! I’ll watch it after lunch.
-14/05/26, 14:10 | Kabir | How does the new cover look? <attached: cover.png>
-14/05/26, 2:14 PM | Tara | The cover artwork is approved.
-14/05/26, 2:15 PM | Tara | Please trim the caption.
-Keep the café name in the first line.
-14/05/26, 14:18 | Kabir | I’ll send the updated copy today.`;
+// Invented Lumeya Skincare conversation, using the Mac export format.
+export const sampleChat = `[04/12/26, 5:05:12 PM] Neha (studio): Hi Priya, winter range carousel is ready, 5 slides. Caption: Winter skin, sorted. Meet the new Lumeya Barrier range, from ₹549. Link in bio.
+\u200e[04/12/26, 5:05:44 PM] Neha (studio): \u200e<attached: cover.png>
+[05/12/26, 9:48:30 AM] Priya Lumeya: Dekh liya. Slide 3 pe price ₹549 nahi ₹599 hai, wo theek kar do. Baaki sab final hai, post kar do aaj.
+[05/12/26, 10:02:11 AM] Neha (studio): Done, slide 3 now says ₹599. Posting at 6 pm today.
+[05/12/26, 10:03:40 AM] Priya Lumeya: ok
+[05/12/26, 6:01:09 PM] Neha (studio): It's live! Link: instagram.com/p/example
+[19/12/26, 12:14:55 PM] Priya Lumeya: Neha ye carousel kisne approve kiya tha? Maine to ye caption approve nahi kiya tha, 'from ₹549' galat hai
+[19/12/26, 12:20:31 PM] Neha (studio): Hi Priya, checking our chat from 5 Dec and getting back to you in a few minutes.`;
 
 type ChatLine =
   | { kind: "message"; message: ChatMessage }
@@ -95,22 +91,6 @@ export function suggested(
     (m, i) => i < first && m.sender !== client && !!m.attachment,
   );
 }
-const invented: Format = {
-  matches: (first) => first === marker,
-  classify(line) {
-    if (line === marker) return { kind: "skip" };
-    if (!line.includes(" | ")) return { kind: "continuation", text: line };
-    const parts =
-      /^(\d{2}\/\d{2}\/\d{2}, (?:(?:[01]\d|2[0-3]):[0-5]\d|(?:0?[1-9]|1[0-2]):[0-5]\d [AP]M)) \| ([^|]+) \| (.*)$/.exec(
-        line,
-      );
-    if (!parts || !parts[2].trim()) throw Error("Unreadable sample line");
-    const [, time, sender, text] = parts;
-    if (sender === "system" || text === "<media omitted>")
-      return { kind: "skip" };
-    return withAttachment(sender, time, text);
-  },
-};
 // The timestamp is a display string. Keep the original spacing, including U+202F.
 const macHeader =
   /^\u200e?\[((?:0?[1-9]|[12]\d|3[01])\/(?:0?[1-9]|1[0-2])\/\d{2}, (?:0?[1-9]|1[0-2]):[0-5]\d:[0-5]\d[ \u202f][AP]M)\] ([^:\r\n]+): (.*)$/;
@@ -140,7 +120,7 @@ const mac: Format = {
     return { kind: "message", message: { sender, time, text } };
   },
 };
-const formats: Format[] = [invented, mac];
+const formats: Format[] = [mac];
 
 // Plain lines can continue a message. A second header format must never be folded into it.
 const headerLike =
@@ -183,40 +163,29 @@ export function parseChat(text: string): ChatMessage[] {
 export function sampleBrief(
   feedback: string,
 ): import("./demo").Brief | undefined {
-  const messages = parseChat(sampleChat);
-  const chosen = feedback.split("\n\n");
-  if (!chosen.every((text) => messages.some((m) => m.text === text))) return;
-  const approved = chosen.includes(messages[3].text);
-  const edits = chosen.includes(messages[4].text);
+  if (feedback !== parseChat(sampleChat)[2].text) return;
   return {
-    verdict: approved
-      ? edits
-        ? "approved_with_changes"
-        : "approved"
-      : edits
-        ? "changes_requested"
-        : "none",
-    approvals: approved
-      ? [
-          {
-            component: "creative",
-            informal: false,
-            source_quote: messages[3].text,
-          },
-        ]
-      : [],
-    edit_tasks: edits
-      ? messages[4].text.split("\n").map((text) => ({
-          component: "caption",
-          task: text,
-          source_quote: text,
-        }))
-      : [],
+    verdict: "approved_with_changes",
+    approvals: [
+      {
+        component: "whole_post",
+        informal: false,
+        source_quote: "Baaki sab final hai, post kar do aaj.",
+      },
+    ],
+    edit_tasks: [
+      {
+        component: "creative",
+        task: "Correct the price on slide 3 from ₹549 to ₹599.",
+        source_quote: "Slide 3 pe price ₹549 nahi ₹599 hai, wo theek kar do.",
+      },
+    ],
+    schedule_notes: [
+      { note: "Publish today.", source_quote: "post kar do aaj." },
+    ],
     clarifying_questions: [],
-    schedule_notes: [],
   };
 }
-
 export function sampleImage() {
   return new File(
     [

@@ -158,7 +158,7 @@ test("Hinglish approval excludes the open logo, caption and schedule", async () 
   assess(c, brief);
   assert.equal(
     summary(brief),
-    "Approved apart from the open items below. Open: creative, caption, schedule.",
+    "Approved apart from the open items below. Still to resolve: the video or design, the caption.",
   );
   for (const component of ["creative", "caption", "schedule"] as const) {
     const line = summary({
@@ -336,7 +336,7 @@ test("a schedule note stays open even when a schedule approval is quoted", () =>
   };
   assert.equal(
     summary(result),
-    "No approval confirmed. Open: creative, caption, schedule.",
+    "No approval confirmed. Still to resolve: the video or design, the caption.",
   );
 });
 
@@ -362,7 +362,7 @@ test("short client replies require existing Gmail thread context", () => {
   }
 });
 
-test("schedule appears only with a note or schedule approval", () => {
+test("schedule never appears in the summary", () => {
   const brief = {
     ...demo,
     verdict: "approved" as const,
@@ -378,28 +378,28 @@ test("schedule appears only with a note or schedule approval", () => {
   };
   assert.equal(
     summary(brief),
-    "Approved: creative. Not yet approved: caption.",
+    "Approved: the video or design. Still to resolve: the caption.",
   );
   assert.equal(
     summary({
       ...brief,
       approvals: [{ ...brief.approvals[0], component: "caption" }],
     }),
-    "Approved: caption. Not yet approved: creative.",
+    "Approved: the caption. Still to resolve: the video or design.",
   );
-  assert.match(
+  assert.doesNotMatch(
     summary({
       ...brief,
       schedule_notes: [{ note: "Hold", source_quote: "Hold" }],
     }),
-    /Open: schedule/,
+    /schedule/,
   );
-  assert.match(
+  assert.doesNotMatch(
     summary({
       ...brief,
       approvals: [{ ...brief.approvals[0], component: "schedule" }],
     }),
-    /Approved: schedule/,
+    /schedule/,
   );
   assert.doesNotMatch(
     summary({
@@ -415,4 +415,33 @@ test("schedule appears only with a note or schedule approval", () => {
     }),
     /schedule/,
   );
+});
+
+import { sampleChat, parseChat, sampleBrief } from "../lib/whatsapp";
+test("dispute example and currency repair preserve price evidence", async () => {
+  const rows = parseChat(sampleChat),
+    feedback = rows[2].text;
+  const b = sampleBrief(feedback)!;
+  assert.equal(b.verdict, "approved_with_changes");
+  assert.equal(
+    b.approvals[0].source_quote,
+    "Baaki sab final hai, post kar do aaj.",
+  );
+  assert.equal(b.schedule_notes[0].note, "Publish today.");
+  assert.equal(b.edit_tasks.length, 1);
+  assert.equal(
+    b.edit_tasks[0].task,
+    "Correct the price on slide 3 from ₹549 to ₹599.",
+  );
+  assert.equal(sampleBrief(rows[6].text), undefined);
+  const stripped = {
+    ...b,
+    edit_tasks: [
+      {
+        ...b.edit_tasks[0],
+        task: "Correct the price on slide 3 from 549 to 599.",
+      },
+    ],
+  };
+  assert.deepEqual(await generate(feedback, async () => reply(stripped)), b);
 });

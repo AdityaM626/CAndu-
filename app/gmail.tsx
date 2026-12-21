@@ -53,7 +53,7 @@ export default function Gmail({
   importText,
 }: {
   knownThread: (id: string) => boolean;
-  authorize: (token: string) => void;
+  authorize: (token: string, connected: boolean) => void;
   exists: (id: string) => boolean;
   complete: (item: Draft, display: boolean) => boolean;
   safe: boolean;
@@ -212,7 +212,7 @@ export default function Gmail({
     scan(false);
     mode(true);
     session.current++;
-    authorize("");
+    authorize("", false);
     setToken("");
     list(undefined);
     show(undefined);
@@ -273,6 +273,7 @@ export default function Gmail({
               return denied();
             authorize(
               r.scope.split(" ").includes(sendScope) ? r.access_token : "",
+              true,
             );
             setToken(r.access_token);
             if (auto) {
@@ -330,9 +331,7 @@ export default function Gmail({
             {token ? "Manual search" : "Import from Gmail"}
           </button>
           {!token ? (
-            <span>
-              Scan for revisions or choose a conversation.
-            </span>
+            <span>Needs a Google account on this demo's test list.</span>
           ) : (
             <>
               {auto ? (
@@ -534,7 +533,7 @@ export default function Gmail({
                   </label>
                 ))}
                 <p>
-                  Import replaces the current editor with a new Gemini draft.
+                  Import replaces the current editor with a new Live AI draft.
                   Unsaved edits will be lost.
                 </p>
                 <button

@@ -1,4 +1,5 @@
 "use client";
+import { CircleCheck, TriangleAlert } from "lucide-react";
 import { useEffect, useState, useRef } from "react";
 import { fingerprint, type Creative } from "../lib/creative";
 export const privacy =
@@ -29,10 +30,12 @@ export function CreativePanel({
 }) {
   const [msg, set] = useState(""),
     seq = useRef(0);
+  const [checked, show] = useState<{ name: string; match: boolean }>();
   const hash = item?.creative_sha256;
   async function read(f?: File) {
     if (!f) return;
     const id = ++seq.current;
+    show(undefined);
     set("Checking file…");
     try {
       const value = await fingerprint(f);
@@ -40,12 +43,10 @@ export function CreativePanel({
       if (change) {
         change(value);
         set("");
-      } else
-        set(
-          value.creative_sha256 === hash
-            ? "This file matches the record"
-            : "This file does not match the record",
-        );
+      } else {
+        set("");
+        show({ name: f.name, match: value.creative_sha256 === hash });
+      }
     } catch (e) {
       if (seq.current === id)
         set(e instanceof Error ? e.message : "Could not read this file.");
@@ -53,12 +54,16 @@ export function CreativePanel({
   }
   return (
     <div className="creativeBox">
+      <small className="fileLabel">Creative sent for approval</small>
       {hash ? (
         <>
-          <strong>{item.creative_file_name}</strong> ·{" "}
-          {item.creative_size_bytes} bytes
-          <br />
-          SHA-256 · {hash.slice(0, 12)}…{" "}
+          <div className="fileLine">
+            <span title={item.creative_file_name}>
+              {item.creative_file_name}
+            </span>
+            <span>{item.creative_size_bytes} bytes</span>
+            <code title="SHA-256 fingerprint">{hash.slice(0, 12)}…</code>
+          </div>
           <button
             type="button"
             className="link"
@@ -115,7 +120,27 @@ export function CreativePanel({
           </small>
         </label>
       )}
-      <div role="status">{msg}</div>
+      <div role="status">
+        {msg}
+        {checked && (
+          <div
+            className={
+              checked.match ? "checkResult matches" : "checkResult mismatch"
+            }
+          >
+            <b>
+              {checked.match ? <CircleCheck /> : <TriangleAlert />}
+              {checked.match
+                ? "This file matches the record"
+                : "This file does not match the record"}
+            </b>
+            {!checked.match && (
+              <div>This is a different file from the one recorded.</div>
+            )}
+            <div>Checked file: {checked.name}</div>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

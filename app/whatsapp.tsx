@@ -31,6 +31,7 @@ export default function WhatsAppImport({
     client: string,
     time: string,
     creative?: Creative,
+    invented?: boolean,
   ) => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -49,8 +50,11 @@ export default function WhatsAppImport({
   const [issue, warn] = useState("");
   const index = choice ?? suggested(messages, client, selected);
   const entry = media.get(messages[index]?.attachment ?? "");
+  const [invented, setInvented] = useState(false);
   function sample() {
     reset();
+    setInvented(true);
+    chooseClient("Priya Lumeya");
     setMessages(parseChat(sampleChat));
     setMedia(new Map([["cover.png", sampleImage()]]));
   }
@@ -71,6 +75,7 @@ export default function WhatsAppImport({
   }
   function reset() {
     request.current++;
+    setInvented(false);
     setMessages([]);
     setMedia(new Map());
     chooseClient("");
@@ -101,6 +106,16 @@ export default function WhatsAppImport({
 
   return (
     <>
+      <button
+        className="outline dispute"
+        disabled={busy}
+        onClick={() => {
+          sample();
+          dialog.current?.showModal();
+        }}
+      >
+        Try the dispute example
+      </button>
       <div className="inbox">
         <div className="inboxBar">
           <button
@@ -127,6 +142,27 @@ export default function WhatsAppImport({
           <h2 id="chatTitle">WhatsApp chat export</h2>
           <button onClick={() => dialog.current?.close()}>Close</button>
         </div>
+        {invented && (
+          <div className="story">
+            <b>Lumeya Skincare · Invented chat</b>
+            <p>
+              Priya disputes the caption two weeks later. Select her 5 Dec reply
+              at 9:48:30 AM to see what she approved.
+            </p>
+            <button
+              className="link"
+              onClick={() => {
+                const a = document.createElement("a");
+                a.href = URL.createObjectURL(sampleImage());
+                a.download = "cover.png";
+                a.click();
+                setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+              }}
+            >
+              Download sample image for the file check
+            </button>
+          </div>
+        )}
         {!messages.length && (
           <>
             {live && (
@@ -302,7 +338,7 @@ export default function WhatsAppImport({
             <p>
               {live
                 ? "Only selected text goes to Gemini when you generate a brief."
-                : "Invented chat · Mock analysis stays on this device."}
+                : "Examples use fixed answers on this device."}
             </p>
             {selected.size > 0 && (
               <div className="creativeBox">
@@ -364,7 +400,7 @@ export default function WhatsAppImport({
                       ? await fingerprint(entry)
                       : undefined;
                   if (current === request.current) {
-                    onImport(feedback, client, last.time, creative);
+                    onImport(feedback, client, last.time, creative, invented);
                     dialog.current?.close();
                   }
                 } catch {

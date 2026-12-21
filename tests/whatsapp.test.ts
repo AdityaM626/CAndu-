@@ -53,30 +53,24 @@ test("only checked client text survives in conversation order", () => {
   );
   assert.equal(selectedFeedback(messages, "", new Set([0])), "");
 });
-test("invented chat skips notices and media, preserving senders, multiline replies and raw times", async () => {
+test("invented Mac dispute keeps all dates and the studio attachment", async () => {
   const rows = parseChat(sampleChat);
+  assert.equal(rows.length, 8);
   assert.deepEqual(
-    rows.map((m) => [m.sender, m.time]),
-    [
-      ["Kabir", "14/05/26, 09:02"],
-      ["Tara", "14/05/26, 09:05"],
-      ["Kabir", "14/05/26, 14:10"],
-      ["Tara", "14/05/26, 2:14 PM"],
-      ["Tara", "14/05/26, 2:15 PM"],
-      ["Kabir", "14/05/26, 14:18"],
-    ],
+    [...new Set(rows.map((m) => m.sender))],
+    ["Neha (studio)", "Priya Lumeya"],
   );
-  assert.equal(
-    rows[4].text,
-    "Please trim the caption.\nKeep the café name in the first line.",
-  );
+  assert.equal(rows[1].attachment, "cover.png");
+  assert.equal(suggested(rows, "Priya Lumeya", new Set([2])), 1);
+  assert.equal(rows[2].time, "05/12/26, 9:48:30 AM");
+  assert.equal(rows[7].time, "19/12/26, 12:20:31 PM");
   const file = zip({
     "chat.txt": "\uFEFF" + sampleChat.replaceAll("\n", "\r\n"),
     "media.jpg": "ignored",
   });
   assert.deepEqual(parseChat(await readExport(file)), rows);
   assert.deepEqual(parseChat("An unknown chat format"), []);
-  assert.throws(() => parseChat(sampleChat.replace("09:02", "25:77")));
+  assert.throws(() => parseChat(sampleChat.replace("9:48", "25:77")));
 });
 
 import { macChat } from "./mac-chat";

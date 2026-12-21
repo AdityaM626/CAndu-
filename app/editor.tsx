@@ -138,7 +138,7 @@ export default function Editor({
           : undefined));
     if (!live && !fixture)
       return fail(
-        "Mock mode supports unchanged examples only. Switch to Gemini for custom feedback.",
+        "Examples use fixed answers. For the dispute, select only Priya’s 5 Dec reply at 9:48:30 AM. Switch to Live AI for other text.",
       );
     if (
       brief &&
@@ -302,7 +302,8 @@ export default function Editor({
                 className="link"
                 onClick={() =>
                   edit({
-                    feedback: samples[0].feedback,
+                    feedback: samples.find((s) => s.name === "Launch reel")!
+                      .feedback,
                     mail: undefined,
                     imported: undefined,
                     clientName: undefined,
@@ -391,7 +392,7 @@ export default function Editor({
             <LockKeyhole />
             {live
               ? "Only feedback goes to Gemini when you generate."
-              : "Mock generation uses local examples. No Gemini request is made."}
+              : "Examples use fixed answers on this device."}
           </p>
         </section>
         <section>
@@ -418,7 +419,7 @@ export default function Editor({
               </button>
             )}
           </div>
-          {warning && <p className="informal">{warning}</p>}
+
           {reply === undefined ? (
             <>
               <p>

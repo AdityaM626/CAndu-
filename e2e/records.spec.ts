@@ -34,16 +34,16 @@ test("review the invented chat, save, correct, export and isolate workspaces", a
   await page.goto(url + "/approval-log");
   await link("Try the invented sample chat");
   const dialog = page.getByRole("dialog");
-  await dialog.getByRole("combobox").selectOption("Tara");
-  for (const i of [3, 4]) await dialog.getByRole("checkbox").nth(i).check();
+  await dialog.getByRole("combobox").selectOption("Priya Lumeya");
+  await dialog.getByRole("checkbox").nth(2).check();
   await click("Use selected messages");
-  await expect(page.getByLabel(/Client name/)).toHaveValue("Tara");
+  await expect(page.getByLabel(/Client name/)).toHaveValue("Priya Lumeya");
   await page.getByLabel(/Asset \/ version/).fill("Café launch");
   await page.getByLabel(/Caption sent/).fill("Fresh coffee today");
   await click("Generate brief");
   await page
     .getByLabel("Edit checklist 1", { exact: true })
-    .fill("Use a shorter caption.");
+    .fill("Update slide 3 to ₹599.");
   await expect(
     page.getByRole("button", { name: "Save approval record" }),
   ).toBeDisabled();
@@ -51,8 +51,8 @@ test("review the invented chat, save, correct, export and isolate workspaces", a
   await click("Save approval record");
   await link("View in approval log");
   await expect(page.getByText("Fresh coffee today")).toBeVisible();
-  await expect(page.getByText(/Use a shorter caption/)).toBeVisible();
-  await expect(page.locator("mark")).toHaveCount(3);
+  await expect(page.getByText(/Update slide 3/)).toBeVisible();
+  await expect(page.locator("mark")).toHaveCount(2);
   await link("Correct record");
   await expect(page.getByLabel(/Caption sent/)).toHaveValue(
     "Fresh coffee today",
