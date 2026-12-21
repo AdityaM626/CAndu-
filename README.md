@@ -37,7 +37,15 @@ Switch to **Live AI** to analyse custom text with Google Gemini. Only use conten
 
 The app derives a decision from approvals, edits, questions and schedule notes. The five outcomes are **Approved**, **Approved with changes**, **Changes requested**, **Unclear** and **Unrelated message**. A component with an open edit or question stays unresolved. Informal approvals carry a warning. Schedule instructions appear separately.
 
-The [live extraction implementation](https://github.com/AdityaM626/revision-brief/blob/f39703d7dea7859e8b81f558d776d7f761f58bce/lib/gemini.ts) checks quotes against the feedback. It allows canonical Unicode and whitespace differences, then restores the original source span. Unmatched quotes get up to two targeted retries. If only some items can be verified, the draft flags the others for human review and blocks recording and sending. If no evidence can be verified, generation fails. Even an exact quote can be misinterpreted. Check meaning, negations and missing requests before review.
+The [extraction code](lib/gemini.ts) uses the [evidence matcher](lib/evidence.ts) to check quotes against the feedback. It allows canonical Unicode and whitespace differences, then restores the original source span. Unmatched quotes get up to two targeted retries. If only some items can be verified, the draft flags the others for human review and blocks recording and sending. If no evidence can be verified, generation fails. Even an exact quote can be misinterpreted. Check meaning, negations and missing requests before review.
+
+## How it was tested
+
+In the [development evaluation](eval-results/README.md), prompt 2.1.0 made 46 correct decisions out of 50 synthetic cases that we also used to adjust the instructions. It gave 0 false approvals across 31 non-approval cases.
+
+Held-out check: 25 synthetic messages written separately with AI help, kept outside this repository and never used to adjust the instructions. TODO(Aditya): result on prompt 2.1.0.
+
+No real client messages have been tested in this evaluation.
 
 ## What gets saved
 
@@ -75,9 +83,7 @@ Open [127.0.0.1:3000](http://127.0.0.1:3000). Examples work without credentials.
 
 ## Testing
 
-**Development evaluation** — Revision Brief classified **44 of 50 decisions correctly (88%)** and produced **0 false approvals across 31 synthetic non-approval cases**. This was a single development run with Gemini Flash-Lite and prompt 2.0.8.
-
-A correct decision was only one part of the test. **36 of 50 cases (72%)** also passed every check for quotes, tasks, schedule notes, conflicts and informal approvals. Of the five cases held out from earlier prompt tuning, two passed every check. These figures describe that synthetic dataset, not performance on real client messages. [See the full results and scoring definitions](eval-results/README.md).
+[How it was tested](#how-it-was-tested) · [Full results and scoring definitions](eval-results/README.md)
 
 ### Run the checks locally
 
@@ -100,6 +106,10 @@ GMAIL_TEST_URL=http://127.0.0.1:3000 npm run e2e
 The browser suite simulates Gmail, Gemini and record storage. A real database save requires a separate integration check.
 
 **Optional live evaluation** — `npm run eval:live` sends the evaluation inputs to Gemini and consumes quota. Set `HOLDOUT_FILE` to an external JSON case file to evaluate only those cases and print totals only. Keep private messages and real exports out of Git.
+
+## How this was built
+
+TODO(Aditya): write this section yourself.
 
 ## Prototype limits
 
